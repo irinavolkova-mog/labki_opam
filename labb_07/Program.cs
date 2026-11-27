@@ -38,7 +38,7 @@ namespace PhotoStudio
                         Pause();
                         break;
                     case 2:
-                        Console.WriteLine("Пункт «Табулювання вартості» ще не реалізовано.");
+                        TabulatePrice();
                         Pause();
                         break;
                     case 3:
@@ -73,6 +73,28 @@ namespace PhotoStudio
             Console.WriteLine("  - double ціна");
             Console.WriteLine("  - bool чи віддано замовлення");
             Console.WriteLine("Підсумкова величина: скільки замовлень у роботі та скільки завершено.");
+        }
+
+        static void TabulatePrice()
+        {
+            Console.WriteLine("=== ТАБУЛЮВАННЯ ВАРТОСТІ ФОТОСЕСІЇ ===");
+            Console.WriteLine("Формула: 800 грн (база) + 650 грн/год\n");
+
+            double start = 1.0;
+            double end = 5.0;
+            double step = 0.5;
+
+            Console.WriteLine("+------------------+------------------+");
+            Console.WriteLine("| Тривалість (год) | Вартість (грн)   |");
+            Console.WriteLine("+------------------+------------------+");
+
+            for (double hours = start; hours <= end + 0.0001; hours += step)
+            {
+                double price = 800.0 + hours * 650.0;
+                Console.WriteLine($"| {hours,16:F1} | {price,16:F2} |");
+            }
+
+            Console.WriteLine("+------------------+------------------+");
         }
 
         static void Pause()
