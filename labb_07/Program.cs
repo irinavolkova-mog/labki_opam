@@ -42,7 +42,7 @@ namespace PhotoStudio
                         Pause();
                         break;
                     case 3:
-                        Console.WriteLine("Пункт «Таблиця завантаженості» ще не реалізовано.");
+                        ShowTwoWayTable();
                         Pause();
                         break;
                     case 0:
@@ -95,6 +95,78 @@ namespace PhotoStudio
             }
 
             Console.WriteLine("+------------------+------------------+");
+        }
+
+        static void ShowTwoWayTable()
+        {
+            Console.WriteLine("=== ТАБЛИЦЯ ЗАВАНТАЖЕНОСТІ ФОТОСТУДІЇ ===");
+            Console.Write("Введіть кількість типів зйомки (рядків): ");
+            if (!int.TryParse(Console.ReadLine(), out int rows) || rows <= 0)
+            {
+                Console.WriteLine("\nПомилка: введіть додатне ціле число.");
+                return;
+            }
+
+            Console.Write("Введіть кількість днів (стовпців): ");
+            if (!int.TryParse(Console.ReadLine(), out int cols) || cols <= 0)
+            {
+                Console.WriteLine("\nПомилка: введіть додатне ціле число.");
+                return;
+            }
+
+            string[] types = { "Портретна", "Сімейна", "Весільна", "Предметна", "LoveStory", "Репортаж" };
+            string[] days = { "Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Нд" };
+
+            int[] colSums = new int[cols];
+            int totalSum = 0;
+
+            Console.WriteLine();
+            Console.Write($"{"Тип зйомки",-14} |");
+            for (int j = 0; j < cols; j++)
+            {
+                string header = j < days.Length ? days[j] : $"Д{j + 1}";
+                Console.Write($" {header,6} |");
+            }
+            Console.WriteLine($" {"Разом",7} |");
+
+            PrintDivider(cols);
+
+            for (int i = 0; i < rows; i++)
+            {
+                string rowTitle = i < types.Length ? types[i] : $"Тип {i + 1}";
+                Console.Write($"{rowTitle,-14} |");
+
+                int rowSum = 0;
+                for (int j = 0; j < cols; j++)
+                {
+                    int value = ((i + 1) * (j + 2)) % 7 + 1;
+                    rowSum += value;
+                    colSums[j] += value;
+                    totalSum += value;
+                    Console.Write($" {value,6} |");
+                }
+
+                Console.WriteLine($" {rowSum,7} |");
+            }
+
+            PrintDivider(cols);
+
+            Console.Write($"{"Підсумок",-14} |");
+            for (int j = 0; j < cols; j++)
+            {
+                Console.Write($" {colSums[j],6} |");
+            }
+            Console.WriteLine($" {totalSum,7} |");
+        }
+
+        static void PrintDivider(int cols)
+        {
+            Console.Write(new string('-', 15) + "+");
+            for (int j = 0; j < cols; j++)
+            {
+                Console.Write(new string('-', 8) + "+");
+            }
+            Console.WriteLine(new string('-', 9) + "+");
         }
 
         static void Pause()
