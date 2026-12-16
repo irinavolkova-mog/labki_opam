@@ -14,13 +14,7 @@ namespace PhotoStudio
 
             while (isRunning)
             {
-                Console.Clear();
-                Console.WriteLine("=== ФОТОСТУДІЯ: ГОЛОВНЕ МЕНЮ ===");
-                Console.WriteLine("1. Довідка");
-                Console.WriteLine("2. Табулювання вартості");
-                Console.WriteLine("3. Таблиця завантаженості");
-                Console.WriteLine("0. Вихід");
-                Console.Write("\nОберіть пункт меню: ");
+                ShowMenu();
 
                 if (!int.TryParse(Console.ReadLine(), out int choice))
                 {
@@ -33,28 +27,32 @@ namespace PhotoStudio
 
                 switch (choice)
                 {
-                    case 1:
-                        ShowAbout();
-                        Pause();
-                        break;
-                    case 2:
-                        TabulatePrice();
-                        Pause();
-                        break;
-                    case 3:
-                        ShowTwoWayTable();
-                        Pause();
-                        break;
-                    case 0:
-                        isRunning = false;
-                        Console.WriteLine("Роботу завершено.");
-                        break;
-                    default:
-                        Console.WriteLine("Невідомий пункт меню.");
-                        Pause();
-                        break;
+                    case 1: ShowAbout(); break;
+                    case 2: TabulatePrice(); break;
+                    case 3: ShowTwoWayTable(); break;
+                    case 0: isRunning = false; break;
+                    default: ShowUnknownCommand(); break;
                 }
             }
+
+            Console.WriteLine("Роботу завершено.");
+        }
+
+        static void ShowMenu()
+        {
+            Console.Clear();
+            Console.WriteLine("=== ФОТОСТУДІЯ: ГОЛОВНЕ МЕНЮ ===");
+            Console.WriteLine("1. Довідка");
+            Console.WriteLine("2. Табулювання вартості");
+            Console.WriteLine("3. Таблиця завантаженості");
+            Console.WriteLine("0. Вихід");
+            Console.Write("\nОберіть пункт меню: ");
+        }
+
+        static void ShowUnknownCommand()
+        {
+            Console.WriteLine("Невідомий пункт меню.");
+            Pause();
         }
 
         static void ShowAbout()
@@ -73,6 +71,7 @@ namespace PhotoStudio
             Console.WriteLine("  - double ціна");
             Console.WriteLine("  - bool чи віддано замовлення");
             Console.WriteLine("Підсумкова величина: скільки замовлень у роботі та скільки завершено.");
+            Pause();
         }
 
         static void TabulatePrice()
@@ -95,6 +94,7 @@ namespace PhotoStudio
             }
 
             Console.WriteLine("+------------------+------------------+");
+            Pause();
         }
 
         static void ShowTwoWayTable()
@@ -104,6 +104,7 @@ namespace PhotoStudio
             if (!int.TryParse(Console.ReadLine(), out int rows) || rows <= 0)
             {
                 Console.WriteLine("\nПомилка: введіть додатне ціле число.");
+                Pause();
                 return;
             }
 
@@ -111,6 +112,7 @@ namespace PhotoStudio
             if (!int.TryParse(Console.ReadLine(), out int cols) || cols <= 0)
             {
                 Console.WriteLine("\nПомилка: введіть додатне ціле число.");
+                Pause();
                 return;
             }
 
@@ -157,6 +159,7 @@ namespace PhotoStudio
                 Console.Write($" {colSums[j],6} |");
             }
             Console.WriteLine($" {totalSum,7} |");
+            Pause();
         }
 
         static void PrintDivider(int cols)
