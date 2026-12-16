@@ -13,7 +13,6 @@ namespace PhotoStudio
 
             const int Capacity = 100;
 
-            // Паралельні масиви під усі поля сутності «Фотосесія»
             int[] ids = new int[Capacity];
             string[] clients = new string[Capacity];
             int[] typeCodes = new int[Capacity];
@@ -26,7 +25,6 @@ namespace PhotoStudio
             int count = 0;
             int nextId = 1;
 
-            // Масив із 9-ї лабораторної для збереження сумісності попередніх пунктів
             double[] sessionPrices = new double[Capacity];
             int sessionCount = 0;
 
@@ -35,7 +33,7 @@ namespace PhotoStudio
             while (isRunning)
             {
                 ShowMenu();
-                int choice = ReadInt("\nОберіть пункт меню: ", 0, 11);
+                int choice = ReadInt("\nОберіть пункт меню: ", 0, 13);
 
                 Console.Clear();
 
@@ -102,6 +100,14 @@ namespace PhotoStudio
                         AddPhotoSession(ids, clients, typeCodes, dates, durations, processedPhotos, prices, isDelivered, ref count, ref nextId);
                         Pause();
                         break;
+                    case 12:
+                        PrintPhotoSessions(ids, clients, typeCodes, dates, durations, processedPhotos, prices, isDelivered, count);
+                        Pause();
+                        break;
+                    case 13:
+                        SeedDemoSessions(ids, clients, typeCodes, dates, durations, processedPhotos, prices, isDelivered, ref count, ref nextId);
+                        Pause();
+                        break;
                     case 0: isRunning = false; break;
                 }
             }
@@ -124,7 +130,23 @@ namespace PhotoStudio
             Console.WriteLine("9. Показати статистику вартостей");
             Console.WriteLine("10. Демонстрація: значимий vs посилальний тип");
             Console.WriteLine("11. Додати фотосесію (новий запис у сховище)");
+            Console.WriteLine("12. Показати всі фотосесії (таблиця)");
+            Console.WriteLine("13. Заповнити сховище тестовими записами (6 шт.)");
             Console.WriteLine("0. Вихід");
+        }
+
+        static string GetShootTypeName(int code)
+        {
+            switch (code)
+            {
+                case 1: return "Портретна";
+                case 2: return "Сімейна";
+                case 3: return "Весільна";
+                case 4: return "Предметна";
+                case 5: return "LoveStory";
+                case 6: return "Репортаж";
+                default: return "Невідомо";
+            }
         }
 
         static void AddPhotoSession(
@@ -147,7 +169,6 @@ namespace PhotoStudio
                 return;
             }
 
-            // 1. Збираємо всі значення у локальні змінні з перевіркою
             string client = ReadNonEmptyString("Введіть ім'я та прізвище клієнта: ");
 
             Console.WriteLine("Довідник типів зйомки: 1 - Портретна, 2 - Сімейна, 3 - Весільна, 4 - Предметна, 5 - LoveStory, 6 - Репортаж");
@@ -159,7 +180,6 @@ namespace PhotoStudio
             double price = ReadDouble("Введіть ціну замовлення (грн, 100 - 200000): ", 100.0, 200000.0);
             bool delivered = ReadBool("Чи віддано замовлення клієнту? (1 - так, 0 - ні): ");
 
-            // 2. Тільки після збору всіх даних записуємо у масиви та оновлюємо лічильники
             ids[count] = nextId;
             clients[count] = client;
             typeCodes[count] = typeCode;
@@ -171,8 +191,101 @@ namespace PhotoStudio
 
             count++;
             nextId++;
-
             Console.WriteLine($"\nЗапис успішно додано! Призначений номер замовлення: №{ids[count - 1]}");
+        }
+
+        static void PrintPhotoSessions(
+            int[] ids,
+            string[] clients,
+            int[] typeCodes,
+            DateTime[] dates,
+            int[] durations,
+            int[] processedPhotos,
+            double[] prices,
+            bool[] isDelivered,
+            int count)
+        {
+            Console.WriteLine("=== СПИСОК ФОТОСЕСІЙ СТУДІЇ ===");
+
+            if (count == 0)
+            {
+                Console.WriteLine("Сховище порожнє. Додайте записи вручну або заповніть тестовими даними.");
+                return;
+            }
+
+            string divider = "+------+----------------------+--------------+------------+-------+-------+------------+-------------+";
+            Console.WriteLine(divider);
+            Console.WriteLine($"| {"№",4} | {"Клієнт",-20} | {"Тип зйомки",-12} | {"Дата",-10} | {"Год.",5} | {"Фото",5} | {"Ціна (грн)",10} | {"Статус",-11} |");
+            Console.WriteLine(divider);
+
+            for (int i = 0; i < count; i++)
+            {
+                string clientDisplay = clients[i].Length > 20 ? clients[i].Substring(0, 17) + "..." : clients[i];
+                string typeName = $"{typeCodes[i]}-{GetShootTypeName(typeCodes[i])}";
+                if (typeName.Length > 12) typeName = typeName.Substring(0, 12);
+                string statusText = isDelivered[i] ? "Віддано" : "У роботі";
+
+                Console.WriteLine($"| {ids[i],4} | {clientDisplay,-20} | {typeName,-12} | {dates[i]:dd.MM.yyyy} | {durations[i],5} | {processedPhotos[i],5} | {prices[i],10:F2} | {statusText,-11} |");
+            }
+
+            Console.WriteLine(divider);
+            Console.WriteLine($"Усього записів у сховищі: {count}");
+        }
+
+        static void SeedDemoSessions(
+            int[] ids,
+            string[] clients,
+            int[] typeCodes,
+            DateTime[] dates,
+            int[] durations,
+            int[] processedPhotos,
+            double[] prices,
+            bool[] isDelivered,
+            ref int count,
+            ref int nextId)
+        {
+            Console.WriteLine("=== ЗАПОВНЕННЯ ТЕСТОВИМИ ДАНИМИ ===");
+
+            string[] demoClients = { "Олена Коваленко", "Андрій Мельник", "Ірина Шевченко", "Максим Бондаренко", "Наталія Ткаченко", "Дмитро Савченко" };
+            int[] demoCodes = { 1, 3, 2, 4, 5, 6 };
+            DateTime[] demoDates =
+            {
+                new DateTime(2026, 12, 10),
+                new DateTime(2026, 12, 12),
+                new DateTime(2026, 12, 14),
+                new DateTime(2026, 12, 15),
+                new DateTime(2026, 12, 16),
+                new DateTime(2026, 12, 18)
+            };
+            int[] demoDurations = { 2, 6, 3, 2, 2, 4 };
+            int[] demoPhotos = { 25, 180, 45, 30, 0, 0 };
+            double[] demoPrices = { 2100.0, 5200.0, 2750.0, 2100.0, 2100.0, 3400.0 };
+            bool[] demoDelivered = { true, true, true, false, false, false };
+
+            int added = 0;
+            for (int i = 0; i < demoClients.Length; i++)
+            {
+                if (count >= ids.Length)
+                {
+                    Console.WriteLine("Досягнуто максимальної місткості сховища (100 записів).");
+                    break;
+                }
+
+                ids[count] = nextId;
+                clients[count] = demoClients[i];
+                typeCodes[count] = demoCodes[i];
+                dates[count] = demoDates[i];
+                durations[count] = demoDurations[i];
+                processedPhotos[count] = demoPhotos[i];
+                prices[count] = demoPrices[i];
+                isDelivered[count] = demoDelivered[i];
+
+                count++;
+                nextId++;
+                added++;
+            }
+
+            Console.WriteLine($"Успішно додано {added} тестових записів. Поточна кількість у сховищі: {count}.");
         }
 
         static string ReadNonEmptyString(string prompt)
@@ -188,6 +301,7 @@ namespace PhotoStudio
                 Console.WriteLine("Помилка: рядок не може бути порожнім. Спробуйте ще раз.");
             }
         }
+
         static DateTime ReadDate(string prompt)
         {
             while (true)
@@ -305,7 +419,6 @@ namespace PhotoStudio
                 Console.WriteLine("Список порожній. Немає даних для розрахунку статистики.");
                 return;
             }
-
             double sum = 0;
             double minPrice = values[0];
             int minNumber = 1;
@@ -408,6 +521,7 @@ namespace PhotoStudio
             Console.WriteLine($"Загальна вартість замовлення: {totalCost:F2} грн");
             Pause();
         }
+
         static void RunTabulation()
         {
             Console.WriteLine("=== НАЛАШТУВАННЯ ТАБУЛЮВАННЯ ===");
@@ -509,7 +623,6 @@ namespace PhotoStudio
                     Console.WriteLine($"Помилка: значення має бути в межах від {min} до {max}.");
                     continue;
                 }
-
                 return value;
             }
         }
