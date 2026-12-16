@@ -1,4 +1,5 @@
 ﻿using System;
+using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using System.Security.Cryptography;
@@ -100,7 +101,7 @@ namespace PhotoStudio
                     string currentRole = userRoles[currentUserIndex];
 
                     ShowMenu(currentLogin, currentRole);
-                    int choice = ReadInt("\nОберіть пункт меню: ", 0, 29);
+                    int choice = ReadInt("\nОберіть пункт меню: ", 0, 30);
 
                     Console.Clear();
 
@@ -248,6 +249,11 @@ namespace PhotoStudio
                             ExportSessionsCsv(ids, clients, typeCodes, dates, durations, processedPhotos, prices, isDelivered, count);
                             Pause();
                             break;
+                        case 30:
+                            if (!RequireAdmin(currentRole)) { Pause(); break; }
+                            ImportSessionsCsv(ids, clients, typeCodes, dates, durations, processedPhotos, prices, isDelivered, ref count, ref nextId);
+                            Pause();
+                            break;
                         case 0:
                             isLoggedIn = false;
                             isAppRunning = false;
@@ -259,7 +265,7 @@ namespace PhotoStudio
             Console.WriteLine("Роботу завершено.");
         }
 
-        // --- Експорт CSV ---
+        // --- Експорт та імпорт CSV ---
 
         static string CsvEscape(string value)
         {
@@ -269,6 +275,56 @@ namespace PhotoStudio
                 return "\"" + s.Replace("\"", "\"\"") + "\"";
             }
             return s;
+        }
+
+        static string[] SplitCsvLine(string line, char separator)
+        {
+            List<string> result = new List<string>();
+            StringBuilder current = new StringBuilder();
+            bool inQuotes = false;
+
+            for (int i = 0; i < line.Length; i++)
+            {
+                char c = line[i];
+                if (inQuotes)
+                {
+                    if (c == '"')
+                    {
+                        if (i + 1 < line.Length && line[i + 1] == '"')
+                        {
+                            current.Append('"');
+                            i++;
+                        }
+                        else
+                        {
+                            inQuotes = false;
+                        }
+                    }
+                    else
+                    {
+                        current.Append(c);
+                    }
+                }
+                else
+                {
+                    if (c == '"')
+                    {
+                        inQuotes = true;
+                    }
+                    else if (c == separator)
+                    {
+                        result.Add(current.ToString());
+                        current.Clear();
+                    }
+                    else
+                    {
+                        current.Append(c);
+                    }
+                }
+            }
+
+            result.Add(current.ToString());
+            return result.ToArray();
         }
 
         static bool ExportSessionsCsv(
@@ -321,6 +377,185 @@ namespace PhotoStudio
             {
                 Console.WriteLine($"Помилка вводу-виводу під час запису {SessionsCsvFile}. Можливо, файл відкрито в Excel або іншій програмі. Деталі: {ex.Message}");
                 return false;
+            }
+        }
+
+        static void ImportSessionsCsv(
+            int[] ids, string[] clients, int[] typeCodes, DateTime[] dates,
+            int[] durations, int[] processedPhotos, double[] prices, bool[] isDelivered,
+            ref int count, ref int nextId)
+        {
+            Console.WriteLine("=== ІМПОРТ ФОТОСЕСІЙ З CSV ===");
+            string path = PathTo(SessionsCsvFile);
+
+            Console.WriteLine("Оберіть режим імпорту:");
+            Console.WriteLine("  1. Додати прочитані записи до наявних");
+            Console.WriteLine("  2. Замінити наявне сховище даними з файлу");
+            bool replaceAll = ReadInt("Ваш вибір (1 - 2): ", 1, 2) == 2;
+
+            try
+            {
+                string[] lines = File.ReadAllLines(path, Encoding.UTF8);
+
+                if (lines.Length <= 1)
+                {
+                    Console.WriteLine("Файл CSV порожній або містить лише заголовок.");
+                    return;
+                }
+
+                if (replaceAll)
+                {
+                    count = 0;
+                    nextId = 1;
+                }
+
+                int maxId = 0;
+                for (int i = 0; i < count; i++)
+                {
+                    if (ids[i] > maxId) maxId = ids[i];
+                }
+
+                int readCount = 0;
+                int acceptedCount = 0;
+                int rejectedCount = 0;
+                int overflowCount = 0;
+                List<string> rejectedDetails = new List<string>();
+
+                char sepChar = CsvSep[0];
+
+                for (int i = 1; i < lines.Length; i++)
+                {
+                    string rawLine = lines[i];
+                    int lineNumber = i + 1;
+
+                    if (string.IsNullOrWhiteSpace(rawLine))
+                    {
+                        continue;
+                    }
+
+                    readCount++;
+
+                    if (count >= ids.Length)
+                    {
+                        overflowCount++;
+                        continue;
+                    }
+
+                    string[] parts = SplitCsvLine(rawLine, sepChar);
+                    if (parts.Length != 8)
+                    {
+                        rejectedCount++;
+                        rejectedDetails.Add($"Рядок {lineNumber}: очікувалося 8 полів, отримано {parts.Length}.");
+                        continue;
+                    }
+
+                    bool okId = int.TryParse(parts[0].Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out int id);
+                    string client = Normalize(parts[1]);
+                    bool okType = int.TryParse(parts[2].Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out int typeCode);
+                    bool okDate = DateTime.TryParseExact(parts[3].Trim(), "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out DateTime date);
+                    bool okDur = int.TryParse(parts[4].Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out int duration);
+                    bool okPhotos = int.TryParse(parts[5].Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out int photos);
+                    bool okPrice = double.TryParse(parts[6].Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out double price);
+                    bool okDeliv = bool.TryParse(parts[7].Trim(), out bool delivered);
+
+                    if (!okId || id <= 0)
+                    {
+                        rejectedCount++;
+                        rejectedDetails.Add($"Рядок {lineNumber}: некоректний Id «{parts[0]}».");
+                        continue;
+                    }
+                    if (client.Length == 0)
+                    {
+                        rejectedCount++;
+                        rejectedDetails.Add($"Рядок {lineNumber}: порожнє ім'я клієнта.");
+                        continue;
+                    }
+                    if (!okType || typeCode <= 0)
+                    {
+                        rejectedCount++;
+                        rejectedDetails.Add($"Рядок {lineNumber}: некоректний код типу зйомки «{parts[2]}».");
+                        continue;
+                    }
+                    if (!okDate)
+                    {
+                        rejectedCount++;
+                        rejectedDetails.Add($"Рядок {lineNumber}: некоректна дата «{parts[3]}» (очікується yyyy-MM-dd).");
+                        continue;
+                    }
+                    if (!okDur || duration < 1 || duration > 24)
+                    {
+                        rejectedCount++;
+                        rejectedDetails.Add($"Рядок {lineNumber}: некоректна тривалість «{parts[4]}».");
+                        continue;
+                    }
+                    if (!okPhotos || photos < 0 || photos > 2000)
+                    {
+                        rejectedCount++;
+                        rejectedDetails.Add($"Рядок {lineNumber}: некоректна кількість фото «{parts[5]}».");
+                        continue;
+                    }
+                    if (!okPrice || price < 100.0 || price > 200000.0)
+                    {
+                        rejectedCount++;
+                        rejectedDetails.Add($"Рядок {lineNumber}: некоректна ціна «{parts[6]}».");
+                        continue;
+                    }
+                    if (!okDeliv)
+                    {
+                        rejectedCount++;
+                        rejectedDetails.Add($"Рядок {lineNumber}: некоректний статус «{parts[7]}».");
+                        continue;
+                    }
+
+                    ids[count] = id;
+                    clients[count] = client;
+                    typeCodes[count] = typeCode;
+                    dates[count] = date;
+                    durations[count] = duration;
+                    processedPhotos[count] = photos;
+                    prices[count] = price;
+                    isDelivered[count] = delivered;
+
+                    if (id > maxId) maxId = id;
+                    count++;
+                    acceptedCount++;
+                }
+
+                nextId = maxId + 1;
+
+                Console.WriteLine("\n=== ЗВІТ ПРО ІМПОРТ ===");
+                Console.WriteLine($"Прочитано рядків даних: {readCount}");
+                Console.WriteLine($"Прийнято записів:       {acceptedCount}");
+                Console.WriteLine($"Відкинуто (биті):       {rejectedCount}");
+                if (overflowCount > 0)
+                {
+                    Console.WriteLine($"Поза межами сховища:    {overflowCount} (максимальна місткість: {ids.Length})");
+                }
+
+                if (rejectedDetails.Count > 0)
+                {
+                    Console.WriteLine("\nПерелік відкинутих рядків:");
+                    foreach (string detail in rejectedDetails)
+                    {
+                        Console.WriteLine($"  - {detail}");
+                    }
+                }
+            }
+            catch (FileNotFoundException)
+            {
+                Console.WriteLine($"Помилка: файл {SessionsCsvFile} не знайдено за шляхом {path}.");
+            }
+            catch (DirectoryNotFoundException)
+            {
+                Console.WriteLine($"Помилка: папку з даними не знайдено за шляхом {path}.");
+            }
+            catch (UnauthorizedAccessException)
+            {
+                Console.WriteLine($"Помилка: немає прав на читання файлу {path}.");
+            }
+            catch (IOException ex)
+            {
+                Console.WriteLine($"Помилка читання файлу {SessionsCsvFile}. Можливо, файл відкрито в Excel або іншій програмі. Деталі: {ex.Message}");
             }
         }
 
@@ -1002,6 +1237,10 @@ namespace PhotoStudio
             Console.WriteLine("27. Зберегти всі дані (довідник, користувачі, записи)");
             Console.WriteLine("28. Завантажити всі дані (довідник, користувачі, записи)");
             Console.WriteLine("29. Експортувати фотосесії у CSV");
+            if (isAdmin)
+            {
+                Console.WriteLine("30. Імпортувати фотосесії з CSV");
+            }
             Console.WriteLine("0. Вихід");
         }
 
