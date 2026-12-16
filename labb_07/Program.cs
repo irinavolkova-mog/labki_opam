@@ -11,12 +11,15 @@ namespace PhotoStudio
             Console.OutputEncoding = Encoding.UTF8;
             Console.InputEncoding = Encoding.UTF8;
 
+            double[] sessionPrices = new double[100];
+            int sessionCount = 0;
+
             bool isRunning = true;
 
             while (isRunning)
             {
                 ShowMenu();
-                int choice = ReadInt("\nОберіть пункт меню: ", 0, 4);
+                int choice = ReadInt("\nОберіть пункт меню: ", 0, 6);
 
                 Console.Clear();
 
@@ -26,6 +29,8 @@ namespace PhotoStudio
                     case 2: RunPriceCalculation(); break;
                     case 3: RunTabulation(); break;
                     case 4: ShowTwoWayTable(); break;
+                    case 5: RunFillPrices(sessionPrices, ref sessionCount); break;
+                    case 6: RunPrintPrices(sessionPrices, sessionCount); break;
                     case 0: isRunning = false; break;
                 }
             }
@@ -41,7 +46,64 @@ namespace PhotoStudio
             Console.WriteLine("2. Розрахунок вартості замовлення");
             Console.WriteLine("3. Табулювання вартості");
             Console.WriteLine("4. Таблиця завантаженості");
+            Console.WriteLine("5. Заповнити масив вартостей фотосесій");
+            Console.WriteLine("6. Показати список вартостей фотосесій");
             Console.WriteLine("0. Вихід");
+        }
+
+        static void RunFillPrices(double[] values, ref int count)
+        {
+            Console.WriteLine($"Поточний лічильник у Main до виклику: {count}");
+            FillSessionPrices(values, ref count);
+            Console.WriteLine($"Лічильник у Main після виклику змінився: {count}");
+            Pause();
+        }
+
+        static void FillSessionPrices(double[] values, ref int count)
+        {
+            Console.WriteLine("=== ЗАПОВНЕННЯ МАСИВУ ВАРТОСТЕЙ ФОТОСЕСІЙ ===");
+            int available = values.Length - count;
+            if (available <= 0)
+            {
+                Console.WriteLine("Масив уже повністю заповнений (100 елементів).");
+                return;
+            }
+
+            int toAdd = ReadInt($"Скільки значень додати (1 - {available}): ", 1, available);
+
+            for (int i = 0; i < toAdd; i++)
+            {
+                double price = ReadDouble($"Введіть вартість фотосесії #{count + 1} (грн, 100 - 100000): ", 100.0, 100000.0);
+                values[count] = price;
+                count++;
+            }
+        }
+
+        static void RunPrintPrices(double[] values, int count)
+        {
+            PrintSessionPrices(values, count);
+            Pause();
+        }
+
+        static void PrintSessionPrices(double[] values, int count)
+        {
+            Console.WriteLine("=== ТАБЛИЦЯ ВАРТОСТЕЙ ФОТОСЕСІЙ ===");
+            if (count == 0)
+            {
+                Console.WriteLine("Список порожній. Немає збережених замовлень.");
+                return;
+            }
+
+            Console.WriteLine("+-------+------------------+");
+            Console.WriteLine("| № з/п | Вартість (грн)   |");
+            Console.WriteLine("+-------+------------------+");
+
+            for (int i = 0; i < count; i++)
+            {
+                Console.WriteLine($"| {i + 1,5} | {values[i],16:F2} |");
+            }
+
+            Console.WriteLine("+-------+------------------+");
         }
 
         static void ShowAbout()
@@ -143,7 +205,6 @@ namespace PhotoStudio
             {
                 string rowTitle = i < types.Length ? types[i] : $"Тип {i + 1}";
                 Console.Write($"{rowTitle,-14} |");
-
                 int rowSum = 0;
                 for (int j = 0; j < cols; j++)
                 {
@@ -174,8 +235,6 @@ namespace PhotoStudio
             {
                 Console.Write(prompt);
                 string input = Console.ReadLine();
-
-                // Підтримка введення як через крапку, так і через кому
                 string normalized = input?.Replace(',', '.') ?? "";
 
                 if (!double.TryParse(normalized, NumberStyles.Float, CultureInfo.InvariantCulture, out double value))
@@ -216,6 +275,7 @@ namespace PhotoStudio
                 return value;
             }
         }
+
         static void PrintDivider(int cols)
         {
             Console.Write(new string('-', 15) + "+");
