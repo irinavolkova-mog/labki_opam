@@ -130,7 +130,7 @@ namespace PhotoStudio
             Console.WriteLine("9. Показати статистику вартостей");
             Console.WriteLine("10. Демонстрація: значимий vs посилальний тип");
             Console.WriteLine("11. Додати фотосесію (новий запис у сховище)");
-            Console.WriteLine("12. Показати всі фотосесії (таблиця)");
+            Console.WriteLine("12. Показати всі фотосесії (таблиця та підсумок)");
             Console.WriteLine("13. Заповнити сховище тестовими записами (6 шт.)");
             Console.WriteLine("0. Вихід");
         }
@@ -194,6 +194,26 @@ namespace PhotoStudio
             Console.WriteLine($"\nЗапис успішно додано! Призначений номер замовлення: №{ids[count - 1]}");
         }
 
+        // Окремий розрахунковий метод для підсумкової величини: нічого не виводить, лише повертає число
+        static int CountCompletedOrders(bool[] isDelivered, int count)
+        {
+            if (count <= 0)
+            {
+                return 0;
+            }
+
+            int completed = 0;
+            for (int i = 0; i < count; i++)
+            {
+                if (isDelivered[i])
+                {
+                    completed++;
+                }
+            }
+
+            return completed;
+        }
+
         static void PrintPhotoSessions(
             int[] ids,
             string[] clients,
@@ -209,7 +229,7 @@ namespace PhotoStudio
 
             if (count == 0)
             {
-                Console.WriteLine("Сховище порожнє. Додайте записи вручну або заповніть тестовими даними.");
+                Console.WriteLine("Сховище порожнє. Замовлень у роботі: 0, завершено: 0.");
                 return;
             }
 
@@ -230,6 +250,11 @@ namespace PhotoStudio
 
             Console.WriteLine(divider);
             Console.WriteLine($"Усього записів у сховищі: {count}");
+
+            // Виведення підсумкової величини теми після виклику розрахункового методу
+            int completedCount = CountCompletedOrders(isDelivered, count);
+            int inProgressCount = count - completedCount;
+            Console.WriteLine($"Підсумок за темою: замовлень у роботі — {inProgressCount}, завершено (віддано) — {completedCount}.");
         }
 
         static void SeedDemoSessions(
@@ -386,7 +411,6 @@ namespace PhotoStudio
 
             Console.WriteLine("+-------+------------------+");
         }
-
         static bool FindMaxSessionPrice(double[] values, int count, out double maxPrice, out int maxNumber)
         {
             if (count <= 0)
@@ -419,6 +443,7 @@ namespace PhotoStudio
                 Console.WriteLine("Список порожній. Немає даних для розрахунку статистики.");
                 return;
             }
+
             double sum = 0;
             double minPrice = values[0];
             int minNumber = 1;
@@ -594,7 +619,6 @@ namespace PhotoStudio
             }
 
             PrintDivider(cols);
-
             Console.Write($"{"Підсумок",-14} |");
             for (int j = 0; j < cols; j++)
             {
@@ -623,6 +647,7 @@ namespace PhotoStudio
                     Console.WriteLine($"Помилка: значення має бути в межах від {min} до {max}.");
                     continue;
                 }
+
                 return value;
             }
         }
