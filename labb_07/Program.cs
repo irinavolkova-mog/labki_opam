@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Globalization;
+using System.Security.Cryptography;
 using System.Text;
 
 namespace PhotoStudio
@@ -43,7 +44,7 @@ namespace PhotoStudio
             while (isRunning)
             {
                 ShowMenu();
-                int choice = ReadInt("\nОберіть пункт меню: ", 0, 23);
+                int choice = ReadInt("\nОберіть пункт меню: ", 0, 24);
 
                 Console.Clear();
 
@@ -158,11 +159,95 @@ namespace PhotoStudio
                         SearchSessionsMultiField(ids, clients, typeCodes, dates, durations, processedPhotos, prices, isDelivered, count, typeIds, typeNames, typeCount);
                         Pause();
                         break;
+                    case 24:
+                        RunEncodingExperiment();
+                        Pause();
+                        break;
                     case 0: isRunning = false; break;
                 }
             }
 
             Console.WriteLine("Роботу завершено.");
+        }
+
+        // --- Методи безпеки та досліду з кодами (Лабораторна 14, крок 1) ---
+
+        static string ComputePasswordHash(string password)
+        {
+            using SHA256 sha = SHA256.Create();
+            byte[] bytes = Encoding.UTF8.GetBytes(password ?? string.Empty);
+            byte[] hash = sha.ComputeHash(bytes);
+            StringBuilder sb = new StringBuilder(hash.Length * 2);
+            foreach (byte b in hash)
+            {
+                sb.Append(b.ToString("x2"));
+            }
+            return sb.ToString();
+        }
+
+        static string ReadPassword(string prompt)
+        {
+            Console.Write(prompt);
+            StringBuilder sb = new StringBuilder();
+            while (true)
+            {
+                ConsoleKeyInfo key = Console.ReadKey(true);
+                if (key.Key == ConsoleKey.Enter)
+                {
+                    Console.WriteLine();
+                    break;
+                }
+                if (key.Key == ConsoleKey.Backspace)
+                {
+                    if (sb.Length > 0)
+                    {
+                        sb.Length--;
+                        Console.Write("\b \b");
+                    }
+                }
+                else if (!char.IsControl(key.KeyChar))
+                {
+                    sb.Append(key.KeyChar);
+                    Console.Write("*");
+                }
+            }
+            return sb.ToString();
+        }
+
+        static void RunEncodingExperiment()
+        {
+            Console.WriteLine("=== ДОСЛІД ІЗ КОДАМИ (UTF-8) ===");
+            Console.Write("Введіть рядок (латиниця, кирилиця або емодзі): ");
+            string input = Console.ReadLine() ?? string.Empty;
+
+            if (input.Length == 0)
+            {
+                Console.WriteLine("Рядок порожній.");
+                return;
+            }
+
+            string divider = "+--------+------------+----------------+";
+            Console.WriteLine();
+            Console.WriteLine(divider);
+            Console.WriteLine($"| {"Символ",6} | {"Код",10} | {"Байтів UTF-8",14} |");
+            Console.WriteLine(divider);
+
+            int runeCount = 0;
+            int totalBytes = 0;
+
+            foreach (Rune rune in input.EnumerateRunes())
+            {
+                string symbol = rune.ToString();
+                int code = rune.Value;
+                int bytesCount = Encoding.UTF8.GetByteCount(symbol);
+                totalBytes += bytesCount;
+                runeCount++;
+
+                Console.WriteLine($"| {symbol,6} | U+{code:X4} ({code,6}) | {bytesCount,14} |");
+            }
+
+            Console.WriteLine(divider);
+            Console.WriteLine($"Підсумок: символів (Runes) — {runeCount}, UTF-16 одиниць (Length) — {input.Length}, байтів UTF-8 — {totalBytes}.");
         }
 
         // --- Методи нормалізації, перевірки та форматування (Лабораторна 13) ---
@@ -292,6 +377,7 @@ namespace PhotoStudio
             Console.WriteLine("21. Вимкнути / увімкнути тип зйомки");
             Console.WriteLine("22. Зведена таблиця (типи зйомки × місяці)");
             Console.WriteLine("23. Пошук за всіма текстовими полями (клієнт, тип)");
+            Console.WriteLine("24. Дослід із кодами (UTF-8)");
             Console.WriteLine("0. Вихід");
         }
 
@@ -434,7 +520,6 @@ namespace PhotoStudio
             }
         }
 
-        // Нічого не виводить — тільки рахує й повертає сітку [рядки=типи, стовпці=12 місяців]
         static double[,] BuildGrid(
             int[] typeIds, int typeCount,
             int[] recordTypeCodes, DateTime[] recordDates, double[] recordPrices, int recordCount,
