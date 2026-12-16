@@ -33,7 +33,7 @@ namespace PhotoStudio
             while (isRunning)
             {
                 ShowMenu();
-                int choice = ReadInt("\nОберіть пункт меню: ", 0, 15);
+                int choice = ReadInt("\nОберіть пункт меню: ", 0, 18);
 
                 Console.Clear();
 
@@ -116,6 +116,18 @@ namespace PhotoStudio
                         SearchSessionsByPriceRange(ids, clients, typeCodes, dates, durations, processedPhotos, prices, isDelivered, count);
                         Pause();
                         break;
+                    case 16:
+                        EditPhotoSession(ids, clients, typeCodes, dates, durations, processedPhotos, prices, isDelivered, count);
+                        Pause();
+                        break;
+                    case 17:
+                        DeletePhotoSession(ids, clients, typeCodes, dates, durations, processedPhotos, prices, isDelivered, ref count);
+                        Pause();
+                        break;
+                    case 18:
+                        ShowStorageSummary(ids, prices, isDelivered, count);
+                        Pause();
+                        break;
                     case 0: isRunning = false; break;
                 }
             }
@@ -142,7 +154,312 @@ namespace PhotoStudio
             Console.WriteLine("13. Заповнити сховище тестовими записами (6 шт.)");
             Console.WriteLine("14. Пошук фотосесій за клієнтом");
             Console.WriteLine("15. Пошук фотосесій за діапазоном ціни");
+            Console.WriteLine("16. Змінити запис фотосесії за номером");
+            Console.WriteLine("17. Видалити фотосесію за номером");
+            Console.WriteLine("18. Підсумки");
             Console.WriteLine("0. Вихід");
+        }
+
+        // Усе рахується в одному циклі за один прохід масиву та віддається через out-параметри
+        static bool CalculateStorageSummary(
+            int[] ids,
+            double[] prices,
+            bool[] isDelivered,
+            int count,
+            out int completedCount,
+            out int inProgressCount,
+            out double maxPrice,
+            out int maxId,
+            out double minPrice,
+            out int minId,
+            out double averagePrice)
+        {
+            if (count <= 0)
+            {
+                completedCount = 0;
+                inProgressCount = 0;
+                maxPrice = 0;
+                maxId = -1;
+                minPrice = 0;
+                minId = -1;
+                averagePrice = 0;
+                return false;
+            }
+
+            completedCount = 0;
+            maxPrice = prices[0];
+            maxId = ids[0];
+            minPrice = prices[0];
+            minId = ids[0];
+            double totalSum = 0;
+
+            for (int i = 0; i < count; i++)
+            {
+                if (isDelivered[i])
+                {
+                    completedCount++;
+                }
+
+                double currentPrice = prices[i];
+                totalSum += currentPrice;
+
+                if (currentPrice > maxPrice)
+                {
+                    maxPrice = currentPrice;
+                    maxId = ids[i];
+                }
+
+                if (currentPrice < minPrice)
+                {
+                    minPrice = currentPrice;
+                    minId = ids[i];
+                }
+            }
+
+            inProgressCount = count - completedCount;
+            averagePrice = totalSum / count;
+            return true;
+        }
+
+        static void ShowStorageSummary(int[] ids, double[] prices, bool[] isDelivered, int count)
+        {
+            Console.WriteLine("=== ПІДСУМКИ ПО СХОВИЩУ ФОТОСТУДІЇ ===");
+
+            if (!CalculateStorageSummary(
+                ids,
+                prices,
+                isDelivered,
+                count,
+                out int completedCount,
+                out int inProgressCount,
+                out double maxPrice,
+                out int maxId,
+                out double minPrice,
+                out int minId,
+                out double averagePrice))
+            {
+                Console.WriteLine("Сховище порожнє (0 записів). Підсумки неможливо обчислити.");
+                return;
+            }
+
+            Console.WriteLine($"Кількість записів: {count}");
+            Console.WriteLine($"Підсумкова величина (статус замовлень): у роботі — {inProgressCount}, завершено (віддано) — {completedCount}");
+            Console.WriteLine($"Найбільша ціна замовлення: {maxPrice:F2} грн (запис №{maxId})");
+            Console.WriteLine($"Найменша ціна замовлення: {minPrice:F2} грн (запис №{minId})");
+            Console.WriteLine($"Середня ціна замовлення: {averagePrice:F2} грн");
+        }
+
+        static int FindIndexById(int[] ids, int count, int id)
+        {
+            for (int i = 0; i < count; i++)
+            {
+                if (ids[i] == id)
+                {
+                    return i;
+                }
+            }
+            return -1;
+        }
+
+        static void EditPhotoSession(
+            int[] ids,
+            string[] clients,
+            int[] typeCodes,
+            DateTime[] dates,
+            int[] durations,
+            int[] processedPhotos,
+            double[] prices,
+            bool[] isDelivered,
+            int count)
+        {
+            Console.WriteLine("=== РЕДАГУВАННЯ ФОТОСЕСІЇ ===");
+            if (count == 0)
+            {
+                Console.WriteLine("Сховище порожнє. Немає записів для редагування.");
+                return;
+            }
+
+            int id = ReadInt("Введіть номер замовлення (№) для редагування: ", 1, int.MaxValue);
+            int index = FindIndexById(ids, count, id);
+
+            if (index == -1)
+            {
+                Console.WriteLine($"Замовлення №{id} не знайдено.");
+                return;
+            }
+
+            Console.WriteLine($"\nРедагування замовлення №{ids[index]} (натисніть Enter, щоб залишити поле без змін):\n");
+
+            string newClient = ReadOptionalString($"Клієнт [{clients[index]}]: ", clients[index]);
+
+            Console.WriteLine("Типи зйомки: 1 - Портретна, 2 - Сімейна, 3 - Весільна, 4 - Предметна, 5 - LoveStory, 6 - Репортаж");
+            int newTypeCode = ReadOptionalInt($"Код типу зйомки [{typeCodes[index]} ({GetShootTypeName(typeCodes[index])})]: ", 1, 6, typeCodes[index]);
+
+            DateTime newDate = ReadOptionalDate($"Дата зйомки [{dates[index]:dd.MM.yyyy}]: ", dates[index]);
+            int newDuration = ReadOptionalInt($"Тривалість у годинах [{durations[index]}]: ", 1, 24, durations[index]);
+            int newPhotos = ReadOptionalInt($"Кількість оброблених фото [{processedPhotos[index]}]: ", 0, 2000, processedPhotos[index]);
+            double newPrice = ReadOptionalDouble($"Ціна замовлення (грн) [{prices[index]:F2}]: ", 100.0, 200000.0, prices[index]);
+            bool newDelivered = ReadOptionalBool($"Чи віддано замовлення (1 - так, 0 - ні) [{(isDelivered[index] ? "1 - так" : "0 - ні")}]: ", isDelivered[index]);
+
+            clients[index] = newClient;
+            typeCodes[index] = newTypeCode;
+            dates[index] = newDate;
+            durations[index] = newDuration;
+            processedPhotos[index] = newPhotos;
+            prices[index] = newPrice;
+            isDelivered[index] = newDelivered;
+
+            Console.WriteLine($"\nЗамовлення №{ids[index]} успішно оновлено.");
+        }
+
+        static void DeletePhotoSession(
+            int[] ids,
+            string[] clients,
+            int[] typeCodes,
+            DateTime[] dates,
+            int[] durations,
+            int[] processedPhotos,
+            double[] prices,
+            bool[] isDelivered,
+            ref int count)
+        {
+            Console.WriteLine("=== ВИДАЛЕННЯ ФОТОСЕСІЇ ===");
+            if (count == 0)
+            {
+                Console.WriteLine("Сховище порожнє.");
+                return;
+            }
+
+            int id = ReadInt("Введіть номер замовлення (№) для видалення: ", 1, int.MaxValue);
+            int index = FindIndexById(ids, count, id);
+
+            if (index == -1)
+            {
+                Console.WriteLine($"Замовлення №{id} немає.");
+                return;
+            }
+
+            Console.Write($"Видалити замовлення №{id} ({clients[index]}, {prices[index]:F2} грн)? (так/ні): ");
+            string answer = Console.ReadLine()?.Trim().ToLower() ?? "";
+            if (answer != "так")
+            {
+                Console.WriteLine("Видалення скасовано.");
+                return;
+            }
+
+            for (int i = index; i < count - 1; i++)
+            {
+                ids[i] = ids[i + 1];
+                clients[i] = clients[i + 1];
+                typeCodes[i] = typeCodes[i + 1];
+                dates[i] = dates[i + 1];
+                durations[i] = durations[i + 1];
+                processedPhotos[i] = processedPhotos[i + 1];
+                prices[i] = prices[i + 1];
+                isDelivered[i] = isDelivered[i + 1];
+            }
+
+            int last = count - 1;
+            ids[last] = 0;
+            clients[last] = null;
+            typeCodes[last] = 0;
+            dates[last] = default;
+            durations[last] = 0;
+            processedPhotos[last] = 0;
+            prices[last] = 0;
+            isDelivered[last] = false;
+
+            count--;
+            Console.WriteLine($"Замовлення №{id} видалено. Лишилося записів: {count}.");
+        }
+
+        static string ReadOptionalString(string prompt, string currentValue)
+        {
+            Console.Write(prompt);
+            string input = Console.ReadLine()?.Trim() ?? "";
+            return input.Length == 0 ? currentValue : input;
+        }
+
+        static int ReadOptionalInt(string prompt, int min, int max, int currentValue)
+        {
+            while (true)
+            {
+                Console.Write(prompt);
+                string input = Console.ReadLine()?.Trim() ?? "";
+                if (input.Length == 0)
+                {
+                    return currentValue;
+                }
+
+                if (!int.TryParse(input, out int value))
+                {
+                    Console.WriteLine("Помилка: введено не ціле число. Спробуйте ще раз або натисніть Enter.");
+                    continue;
+                }
+                if (value < min || value > max)
+                {
+                    Console.WriteLine($"Помилка: значення має бути в межах від {min} до {max}.");
+                    continue;
+                }
+
+                return value;
+            }
+        }
+
+        static double ReadOptionalDouble(string prompt, double min, double max, double currentValue)
+        {
+            while (true)
+            {
+                Console.Write(prompt);
+                string input = Console.ReadLine()?.Trim() ?? "";
+                if (input.Length == 0)
+                {
+                    return currentValue;
+                }
+
+                string normalized = input.Replace(',', '.');
+                if (!double.TryParse(normalized, NumberStyles.Float, CultureInfo.InvariantCulture, out double value))
+                {
+                    Console.WriteLine("Помилка: введено не число. Спробуйте ще раз або натисніть Enter.");
+                    continue;
+                }
+
+                if (value < min || value > max)
+                {
+                    Console.WriteLine($"Помилка: значення має бути в межах від {min} до {max}.");
+                    continue;
+                }
+
+                return value;
+            }
+        }
+
+        static DateTime ReadOptionalDate(string prompt, DateTime currentValue)
+        {
+            while (true)
+            {
+                Console.Write(prompt);
+                string input = Console.ReadLine()?.Trim() ?? "";
+                if (input.Length == 0)
+                {
+                    return currentValue;
+                }
+
+                if (DateTime.TryParse(input, CultureInfo.GetCultureInfo("uk-UA"), DateTimeStyles.None, out DateTime date) ||
+                    DateTime.TryParse(input, CultureInfo.InvariantCulture, DateTimeStyles.None, out date))
+                {
+                    return date.Date;
+                }
+
+                Console.WriteLine("Помилка: некоректний формат дати. Спробуйте ще раз або натисніть Enter.");
+            }
+        }
+
+        static bool ReadOptionalBool(string prompt, bool currentValue)
+        {
+            int currentInt = currentValue ? 1 : 0;
+            int res = ReadOptionalInt(prompt, 0, 1, currentInt);
+            return res == 1;
         }
 
         static string GetShootTypeName(int code)
@@ -176,6 +493,7 @@ namespace PhotoStudio
 
             Console.WriteLine($"| {id,4} | {clientDisplay,-20} | {typeName,-12} | {date:dd.MM.yyyy} | {duration,5} | {photos,5} | {price,10:F2} | {statusText,-11} |");
         }
+
         static void PrintTableFooter()
         {
             Console.WriteLine("+------+----------------------+--------------+------------+-------+-------+------------+-------------+");
@@ -301,7 +619,6 @@ namespace PhotoStudio
 
             Console.WriteLine("Довідник типів зйомки: 1 - Портретна, 2 - Сімейна, 3 - Весільна, 4 - Предметна, 5 - LoveStory, 6 - Репортаж");
             int typeCode = ReadInt("Введіть код типу зйомки (1 - 6): ", 1, 6);
-
             DateTime date = ReadDate("Введіть дату зйомки (рррр-мм-дд або дд.мм.рррр): ");
             int duration = ReadInt("Введіть тривалість у годинах (1 - 24): ", 1, 24);
             int photos = ReadInt("Введіть кількість оброблених фото (0 - 2000): ", 0, 2000);
@@ -405,6 +722,7 @@ namespace PhotoStudio
             int[] demoPhotos = { 25, 180, 45, 30, 0, 0 };
             double[] demoPrices = { 2100.0, 5200.0, 2750.0, 2100.0, 2100.0, 3400.0 };
             bool[] demoDelivered = { true, true, true, false, false, false };
+
             int added = 0;
             for (int i = 0; i < demoClients.Length; i++)
             {
@@ -529,7 +847,6 @@ namespace PhotoStudio
 
             Console.WriteLine("+-------+------------------+");
         }
-
         static bool FindMaxSessionPrice(double[] values, int count, out double maxPrice, out int maxNumber)
         {
             if (count <= 0)
@@ -738,7 +1055,6 @@ namespace PhotoStudio
             }
 
             PrintDivider(cols);
-
             Console.Write($"{"Підсумок",-14} |");
             for (int j = 0; j < cols; j++)
             {
