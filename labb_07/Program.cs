@@ -11,7 +11,23 @@ namespace PhotoStudio
             Console.OutputEncoding = Encoding.UTF8;
             Console.InputEncoding = Encoding.UTF8;
 
-            double[] sessionPrices = new double[100];
+            const int Capacity = 100;
+
+            // Паралельні масиви під усі поля сутності «Фотосесія»
+            int[] ids = new int[Capacity];
+            string[] clients = new string[Capacity];
+            int[] typeCodes = new int[Capacity];
+            DateTime[] dates = new DateTime[Capacity];
+            int[] durations = new int[Capacity];
+            int[] processedPhotos = new int[Capacity];
+            double[] prices = new double[Capacity];
+            bool[] isDelivered = new bool[Capacity];
+
+            int count = 0;
+            int nextId = 1;
+
+            // Масив із 9-ї лабораторної для збереження сумісності попередніх пунктів
+            double[] sessionPrices = new double[Capacity];
             int sessionCount = 0;
 
             bool isRunning = true;
@@ -19,7 +35,7 @@ namespace PhotoStudio
             while (isRunning)
             {
                 ShowMenu();
-                int choice = ReadInt("\nОберіть пункт меню: ", 0, 10);
+                int choice = ReadInt("\nОберіть пункт меню: ", 0, 11);
 
                 Console.Clear();
 
@@ -65,7 +81,6 @@ namespace PhotoStudio
                         PrintSessionPrices(sessionPrices, sessionCount);
                         if (sessionCount > 0)
                         {
-                            // Дозволяємо ввести і вихід за межі, щоб протестувати перевірку всередині RemoveAt
                             int numberToRemove = ReadInt($"Введіть номер елемента для видалення (1 - {sessionCount}): ", -100, 200);
                             RemoveAt(sessionPrices, ref sessionCount, numberToRemove - 1);
                         }
@@ -81,6 +96,10 @@ namespace PhotoStudio
                         break;
                     case 10:
                         RunValueVsReferenceDemo(sessionPrices, sessionCount);
+                        Pause();
+                        break;
+                    case 11:
+                        AddPhotoSession(ids, clients, typeCodes, dates, durations, processedPhotos, prices, isDelivered, ref count, ref nextId);
                         Pause();
                         break;
                     case 0: isRunning = false; break;
@@ -99,15 +118,97 @@ namespace PhotoStudio
             Console.WriteLine("3. Табулювання вартості");
             Console.WriteLine("4. Таблиця завантаженості");
             Console.WriteLine("5. Заповнити масив вартостей (кілька значень)");
-            Console.WriteLine("6. Додати значення");
-            Console.WriteLine("7. Видалити за номером");
+            Console.WriteLine("6. Додати значення вартості");
+            Console.WriteLine("7. Видалити вартість за номером");
             Console.WriteLine("8. Показати список вартостей");
-            Console.WriteLine("9. Показати статистику");
+            Console.WriteLine("9. Показати статистику вартостей");
             Console.WriteLine("10. Демонстрація: значимий vs посилальний тип");
+            Console.WriteLine("11. Додати фотосесію (новий запис у сховище)");
             Console.WriteLine("0. Вихід");
         }
 
-        // Усередині методів роботи з масивом немає читання з клавіатури — усе передається параметрами
+        static void AddPhotoSession(
+            int[] ids,
+            string[] clients,
+            int[] typeCodes,
+            DateTime[] dates,
+            int[] durations,
+            int[] processedPhotos,
+            double[] prices,
+            bool[] isDelivered,
+            ref int count,
+            ref int nextId)
+        {
+            Console.WriteLine("=== ДОДАВАННЯ НОВОЇ ФОТОСЕСІЇ ===");
+
+            if (count >= ids.Length)
+            {
+                Console.WriteLine("Помилка: сховище переповнене (максимум 100 записів). Додавання неможливе.");
+                return;
+            }
+
+            // 1. Збираємо всі значення у локальні змінні з перевіркою
+            string client = ReadNonEmptyString("Введіть ім'я та прізвище клієнта: ");
+
+            Console.WriteLine("Довідник типів зйомки: 1 - Портретна, 2 - Сімейна, 3 - Весільна, 4 - Предметна, 5 - LoveStory, 6 - Репортаж");
+            int typeCode = ReadInt("Введіть код типу зйомки (1 - 6): ", 1, 6);
+
+            DateTime date = ReadDate("Введіть дату зйомки (рррр-мм-дд або дд.мм.рррр): ");
+            int duration = ReadInt("Введіть тривалість у годинах (1 - 24): ", 1, 24);
+            int photos = ReadInt("Введіть кількість оброблених фото (0 - 2000): ", 0, 2000);
+            double price = ReadDouble("Введіть ціну замовлення (грн, 100 - 200000): ", 100.0, 200000.0);
+            bool delivered = ReadBool("Чи віддано замовлення клієнту? (1 - так, 0 - ні): ");
+
+            // 2. Тільки після збору всіх даних записуємо у масиви та оновлюємо лічильники
+            ids[count] = nextId;
+            clients[count] = client;
+            typeCodes[count] = typeCode;
+            dates[count] = date;
+            durations[count] = duration;
+            processedPhotos[count] = photos;
+            prices[count] = price;
+            isDelivered[count] = delivered;
+
+            count++;
+            nextId++;
+
+            Console.WriteLine($"\nЗапис успішно додано! Призначений номер замовлення: №{ids[count - 1]}");
+        }
+
+        static string ReadNonEmptyString(string prompt)
+        {
+            while (true)
+            {
+                Console.Write(prompt);
+                string input = Console.ReadLine()?.Trim() ?? "";
+                if (input.Length > 0)
+                {
+                    return input;
+                }
+                Console.WriteLine("Помилка: рядок не може бути порожнім. Спробуйте ще раз.");
+            }
+        }
+        static DateTime ReadDate(string prompt)
+        {
+            while (true)
+            {
+                Console.Write(prompt);
+                string input = Console.ReadLine()?.Trim() ?? "";
+                if (DateTime.TryParse(input, CultureInfo.GetCultureInfo("uk-UA"), DateTimeStyles.None, out DateTime date) ||
+                    DateTime.TryParse(input, CultureInfo.InvariantCulture, DateTimeStyles.None, out date))
+                {
+                    return date.Date;
+                }
+                Console.WriteLine("Помилка: некоректний формат дати. Введіть, наприклад, 25.12.2026 або 2026-12-25.");
+            }
+        }
+
+        static bool ReadBool(string prompt)
+        {
+            int val = ReadInt(prompt, 0, 1);
+            return val == 1;
+        }
+
         static void FillSessionPrices(double[] values, ref int count, double[] newValues)
         {
             for (int i = 0; i < newValues.Length && count < values.Length; i++)
@@ -218,6 +319,7 @@ namespace PhotoStudio
                     minNumber = i + 1;
                 }
             }
+
             FindMaxSessionPrice(values, count, out double maxPrice, out int maxNumber);
             double average = sum / count;
 
@@ -306,7 +408,6 @@ namespace PhotoStudio
             Console.WriteLine($"Загальна вартість замовлення: {totalCost:F2} грн");
             Pause();
         }
-
         static void RunTabulation()
         {
             Console.WriteLine("=== НАЛАШТУВАННЯ ТАБУЛЮВАННЯ ===");
@@ -419,6 +520,7 @@ namespace PhotoStudio
             {
                 Console.Write(prompt);
                 string input = Console.ReadLine();
+
                 if (!int.TryParse(input, out int value))
                 {
                     Console.WriteLine("Помилка: введено не ціле число. Спробуйте ще раз.");
