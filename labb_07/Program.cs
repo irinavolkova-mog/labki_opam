@@ -242,6 +242,24 @@ namespace PhotoStudio
             return true;
         }
 
+        static bool MatchesText(string source, string normalizedQuery, bool startsWithOnly)
+        {
+            string normalizedSource = Normalize(source);
+            if (startsWithOnly)
+                return normalizedSource.StartsWith(normalizedQuery, StringComparison.OrdinalIgnoreCase);
+
+            return normalizedSource.IndexOf(normalizedQuery, StringComparison.OrdinalIgnoreCase) >= 0;
+        }
+
+        static bool ReadSearchModeStartsWith()
+        {
+            Console.WriteLine("Режим пошуку:");
+            Console.WriteLine("  1. Будь-де в рядку");
+            Console.WriteLine("  2. Тільки з початку значення");
+            int mode = ReadInt("Оберіть режим (1 - 2): ", 1, 2);
+            return mode == 2;
+        }
+
         static void ShowMenu()
         {
             Console.Clear();
@@ -791,22 +809,23 @@ namespace PhotoStudio
                 return;
             }
 
+            bool startsWithOnly = ReadSearchModeStartsWith();
             string query = ReadNormalizedNonEmpty("Введіть частину імені або прізвища клієнта: ");
-            int foundCount = 0;
+            int found = 0;
 
             for (int i = 0; i < count; i++)
             {
-                if (clients[i].IndexOf(query, StringComparison.OrdinalIgnoreCase) >= 0)
+                if (MatchesText(clients[i], query, startsWithOnly))
                 {
-                    if (foundCount == 0) { Console.WriteLine(); PrintTableHeader(); }
+                    if (found == 0) { Console.WriteLine(); PrintTableHeader(); }
                     string typeName = GetShootTypeNameById(typeIds, typeNames, typeCount, typeCodes[i]);
                     PrintTableRow(ids[i], clients[i], typeName, dates[i], durations[i], processedPhotos[i], prices[i], isDelivered[i]);
-                    foundCount++;
+                    found++;
                 }
             }
 
-            if (foundCount == 0) Console.WriteLine($"\nЗа запитом «{query}» нічого не знайдено.");
-            else { PrintTableFooter(); Console.WriteLine($"Знайдено записів: {foundCount}"); }
+            if (found == 0) Console.WriteLine($"\nЗа запитом «{query}» нічого не знайдено.");
+            else { PrintTableFooter(); Console.WriteLine($"Знайдено записів: {found}"); }
         }
 
         static void SearchSessionsByPriceRange(
