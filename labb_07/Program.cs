@@ -7,6 +7,9 @@ namespace PhotoStudio
 {
     internal class Program
     {
+        const string RoleAdmin = "адміністратор";
+        const string RoleUser = "користувач";
+
         static void Main(string[] args)
         {
             Console.OutputEncoding = Encoding.UTF8;
@@ -14,6 +17,16 @@ namespace PhotoStudio
 
             const int Capacity = 100;
             const int TypeCapacity = 50;
+            const int UserCapacity = 50;
+
+            // Сутність «Користувач»
+            int[] userIds = new int[UserCapacity];
+            string[] userLogins = new string[UserCapacity];
+            string[] userPasswordHashes = new string[UserCapacity];
+            string[] userRoles = new string[UserCapacity];
+            int userCount = 0;
+            int nextUserId = 1;
+            InitDefaultAdmin(userIds, userLogins, userPasswordHashes, userRoles, ref userCount, ref nextUserId);
 
             // Довідник типів зйомки
             int[] typeIds = new int[TypeCapacity];
@@ -39,138 +52,152 @@ namespace PhotoStudio
             double[] sessionPrices = new double[Capacity];
             int sessionCount = 0;
 
-            bool isRunning = true;
+            bool isAppRunning = true;
 
-            while (isRunning)
+            while (isAppRunning)
             {
-                ShowMenu();
-                int choice = ReadInt("\nОберіть пункт меню: ", 0, 24);
-
-                Console.Clear();
-
-                switch (choice)
+                // Екран входу / реєстрації (до входу жодна дія меню не доступна)
+                int currentUserIndex = AuthenticateLoop(userIds, userLogins, userPasswordHashes, userRoles, ref userCount, ref nextUserId);
+                if (currentUserIndex == -1)
                 {
-                    case 1: ShowAbout(); break;
-                    case 2: RunPriceCalculation(); break;
-                    case 3: RunTabulation(); break;
-                    case 4: ShowTwoWayTable(); break;
-                    case 5:
-                        Console.WriteLine($"Лічильник у Main до заповнення: {sessionCount}");
-                        int available = sessionPrices.Length - sessionCount;
-                        if (available > 0)
-                        {
-                            int n = ReadInt($"Скільки значень додати (1 - {available}): ", 1, available);
-                            double[] batch = new double[n];
-                            for (int i = 0; i < n; i++)
+                    break;
+                }
+
+                bool isLoggedIn = true;
+                while (isLoggedIn)
+                {
+                    ShowMenu();
+                    int choice = ReadInt("\nОберіть пункт меню: ", 0, 24);
+
+                    Console.Clear();
+
+                    switch (choice)
+                    {
+                        case 1: ShowAbout(); break;
+                        case 2: RunPriceCalculation(); break;
+                        case 3: RunTabulation(); break;
+                        case 4: ShowTwoWayTable(); break;
+                        case 5:
+                            Console.WriteLine($"Лічильник у Main до заповнення: {sessionCount}");
+                            int available = sessionPrices.Length - sessionCount;
+                            if (available > 0)
                             {
-                                batch[i] = ReadDouble($"Вартість фотосесії #{sessionCount + i + 1} (грн, 100 - 100000): ", 100.0, 100000.0);
+                                int n = ReadInt($"Скільки значень додати (1 - {available}): ", 1, available);
+                                double[] batch = new double[n];
+                                for (int i = 0; i < n; i++)
+                                {
+                                    batch[i] = ReadDouble($"Вартість фотосесії #{sessionCount + i + 1} (грн, 100 - 100000): ", 100.0, 100000.0);
+                                }
+                                FillSessionPrices(sessionPrices, ref sessionCount, batch);
                             }
-                            FillSessionPrices(sessionPrices, ref sessionCount, batch);
-                        }
-                        else
-                        {
-                            Console.WriteLine("Масив уже повністю заповнений.");
-                        }
-                        Console.WriteLine($"Лічильник у Main після виклику: {sessionCount}");
-                        Pause();
-                        break;
-                    case 6:
-                        if (sessionCount < sessionPrices.Length)
-                        {
-                            double newValue = ReadDouble("Введіть вартість нової фотосесії (грн, 100 - 100000): ", 100.0, 100000.0);
-                            AddSessionPrice(sessionPrices, ref sessionCount, newValue);
-                        }
-                        else
-                        {
-                            Console.WriteLine("Помилка: масив заповнений (максимум 100 елементів).");
-                        }
-                        Pause();
-                        break;
-                    case 7:
-                        PrintSessionPrices(sessionPrices, sessionCount);
-                        if (sessionCount > 0)
-                        {
-                            int numberToRemove = ReadInt($"Введіть номер елемента для видалення (1 - {sessionCount}): ", -100, 200);
-                            RemoveAt(sessionPrices, ref sessionCount, numberToRemove - 1);
-                        }
-                        Pause();
-                        break;
-                    case 8:
-                        PrintSessionPrices(sessionPrices, sessionCount);
-                        Pause();
-                        break;
-                    case 9:
-                        ShowStatistics(sessionPrices, sessionCount);
-                        Pause();
-                        break;
-                    case 10:
-                        RunValueVsReferenceDemo(sessionPrices, sessionCount);
-                        Pause();
-                        break;
-                    case 11:
-                        AddPhotoSession(ids, clients, typeCodes, dates, durations, processedPhotos, prices, isDelivered, ref count, ref nextId, typeIds, typeNames, typeActive, typeCount);
-                        Pause();
-                        break;
-                    case 12:
-                        PrintPhotoSessions(ids, clients, typeCodes, dates, durations, processedPhotos, prices, isDelivered, count, typeIds, typeNames, typeCount);
-                        Pause();
-                        break;
-                    case 13:
-                        SeedDemoSessions(ids, clients, typeCodes, dates, durations, processedPhotos, prices, isDelivered, ref count, ref nextId);
-                        Pause();
-                        break;
-                    case 14:
-                        SearchSessionsByClient(ids, clients, typeCodes, dates, durations, processedPhotos, prices, isDelivered, count, typeIds, typeNames, typeCount);
-                        Pause();
-                        break;
-                    case 15:
-                        SearchSessionsByPriceRange(ids, clients, typeCodes, dates, durations, processedPhotos, prices, isDelivered, count, typeIds, typeNames, typeCount);
-                        Pause();
-                        break;
-                    case 16:
-                        EditPhotoSession(ids, clients, typeCodes, dates, durations, processedPhotos, prices, isDelivered, count, typeIds, typeNames, typeActive, typeCount);
-                        Pause();
-                        break;
-                    case 17:
-                        DeletePhotoSession(ids, clients, typeCodes, dates, durations, processedPhotos, prices, isDelivered, ref count);
-                        Pause();
-                        break;
-                    case 18:
-                        ShowStorageSummary(ids, prices, isDelivered, count);
-                        Pause();
-                        break;
-                    case 19:
-                        PrintShootTypes(typeIds, typeNames, typeActive, typeCount);
-                        Pause();
-                        break;
-                    case 20:
-                        AddShootType(typeIds, typeNames, typeActive, ref typeCount, ref nextTypeId);
-                        Pause();
-                        break;
-                    case 21:
-                        ToggleShootTypeActive(typeIds, typeNames, typeActive, typeCount);
-                        Pause();
-                        break;
-                    case 22:
-                        RunPivotTable(typeIds, typeNames, typeCount, typeCodes, dates, prices, count);
-                        Pause();
-                        break;
-                    case 23:
-                        SearchSessionsMultiField(ids, clients, typeCodes, dates, durations, processedPhotos, prices, isDelivered, count, typeIds, typeNames, typeCount);
-                        Pause();
-                        break;
-                    case 24:
-                        RunEncodingExperiment();
-                        Pause();
-                        break;
-                    case 0: isRunning = false; break;
+                            else
+                            {
+                                Console.WriteLine("Масив уже повністю заповнений.");
+                            }
+                            Console.WriteLine($"Лічильник у Main після виклику: {sessionCount}");
+                            Pause();
+                            break;
+                        case 6:
+                            if (sessionCount < sessionPrices.Length)
+                            {
+                                double newValue = ReadDouble("Введіть вартість нової фотосесії (грн, 100 - 100000): ", 100.0, 100000.0);
+                                AddSessionPrice(sessionPrices, ref sessionCount, newValue);
+                            }
+                            else
+                            {
+                                Console.WriteLine("Помилка: масив заповнений (максимум 100 елементів).");
+                            }
+                            Pause();
+                            break;
+                        case 7:
+                            PrintSessionPrices(sessionPrices, sessionCount);
+                            if (sessionCount > 0)
+                            {
+                                int numberToRemove = ReadInt($"Введіть номер елемента для видалення (1 - {sessionCount}): ", -100, 200);
+                                RemoveAt(sessionPrices, ref sessionCount, numberToRemove - 1);
+                            }
+                            Pause();
+                            break;
+                        case 8:
+                            PrintSessionPrices(sessionPrices, sessionCount);
+                            Pause();
+                            break;
+                        case 9:
+                            ShowStatistics(sessionPrices, sessionCount);
+                            Pause();
+                            break;
+                        case 10:
+                            RunValueVsReferenceDemo(sessionPrices, sessionCount);
+                            Pause();
+                            break;
+                        case 11:
+                            AddPhotoSession(ids, clients, typeCodes, dates, durations, processedPhotos, prices, isDelivered, ref count, ref nextId, typeIds, typeNames, typeActive, typeCount);
+                            Pause();
+                            break;
+                        case 12:
+                            PrintPhotoSessions(ids, clients, typeCodes, dates, durations, processedPhotos, prices, isDelivered, count, typeIds, typeNames, typeCount);
+                            Pause();
+                            break;
+                        case 13:
+                            SeedDemoSessions(ids, clients, typeCodes, dates, durations, processedPhotos, prices, isDelivered, ref count, ref nextId);
+                            Pause();
+                            break;
+                        case 14:
+                            SearchSessionsByClient(ids, clients, typeCodes, dates, durations, processedPhotos, prices, isDelivered, count, typeIds, typeNames, typeCount);
+                            Pause();
+                            break;
+                        case 15:
+                            SearchSessionsByPriceRange(ids, clients, typeCodes, dates, durations, processedPhotos, prices, isDelivered, count, typeIds, typeNames, typeCount);
+                            Pause();
+                            break;
+                        case 16:
+                            EditPhotoSession(ids, clients, typeCodes, dates, durations, processedPhotos, prices, isDelivered, count, typeIds, typeNames, typeActive, typeCount);
+                            Pause();
+                            break;
+                        case 17:
+                            DeletePhotoSession(ids, clients, typeCodes, dates, durations, processedPhotos, prices, isDelivered, ref count);
+                            Pause();
+                            break;
+                        case 18:
+                            ShowStorageSummary(ids, prices, isDelivered, count);
+                            Pause();
+                            break;
+                        case 19:
+                            PrintShootTypes(typeIds, typeNames, typeActive, typeCount);
+                            Pause();
+                            break;
+                        case 20:
+                            AddShootType(typeIds, typeNames, typeActive, ref typeCount, ref nextTypeId);
+                            Pause();
+                            break;
+                        case 21:
+                            ToggleShootTypeActive(typeIds, typeNames, typeActive, typeCount);
+                            Pause();
+                            break;
+                        case 22:
+                            RunPivotTable(typeIds, typeNames, typeCount, typeCodes, dates, prices, count);
+                            Pause();
+                            break;
+                        case 23:
+                            SearchSessionsMultiField(ids, clients, typeCodes, dates, durations, processedPhotos, prices, isDelivered, count, typeIds, typeNames, typeCount);
+                            Pause();
+                            break;
+                        case 24:
+                            RunEncodingExperiment();
+                            Pause();
+                            break;
+                        case 0:
+                            isLoggedIn = false;
+                            isAppRunning = false;
+                            break;
+                    }
                 }
             }
 
             Console.WriteLine("Роботу завершено.");
         }
 
-        // --- Методи безпеки та досліду з кодами (Лабораторна 14, крок 1) ---
+        // --- Методи безпеки та досліду з кодами (Лабораторна 14, крок 2) ---
 
         static string ComputePasswordHash(string password)
         {
@@ -212,6 +239,117 @@ namespace PhotoStudio
                 }
             }
             return sb.ToString();
+        }
+
+        static void InitDefaultAdmin(int[] userIds, string[] userLogins, string[] userPasswordHashes, string[] userRoles, ref int userCount, ref int nextUserId)
+        {
+            if (userCount == 0 && userIds.Length > 0)
+            {
+                userIds[0] = nextUserId++;
+                userLogins[0] = "admin";
+                userPasswordHashes[0] = ComputePasswordHash("admin");
+                userRoles[0] = RoleAdmin;
+                userCount = 1;
+            }
+        }
+
+        static int FindUserIndexByLogin(string[] userLogins, int userCount, string login)
+        {
+            string normalized = Normalize(login);
+            for (int i = 0; i < userCount; i++)
+            {
+                if (string.Equals(userLogins[i], normalized, StringComparison.OrdinalIgnoreCase))
+                {
+                    return i;
+                }
+            }
+            return -1;
+        }
+
+        static int AuthenticateLoop(int[] userIds, string[] userLogins, string[] userPasswordHashes, string[] userRoles, ref int userCount, ref int nextUserId)
+        {
+            while (true)
+            {
+                Console.Clear();
+                Console.WriteLine("=== ФОТОСТУДІЯ: АВТОРИЗАЦІЯ ===");
+                Console.WriteLine("1. Увійти");
+                Console.WriteLine("2. Зареєструватися");
+                Console.WriteLine("0. Вихід");
+                Console.WriteLine("\n(Типовий адміністратор при порожньому сховищі: admin / admin)");
+
+                int choice = ReadInt("\nОберіть дію (0 - 2): ", 0, 2);
+                Console.Clear();
+
+                if (choice == 0)
+                {
+                    return -1;
+                }
+                if (choice == 1)
+                {
+                    int idx = Login(userLogins, userPasswordHashes, userCount);
+                    if (idx >= 0)
+                    {
+                        return idx;
+                    }
+                    Pause();
+                }
+                else if (choice == 2)
+                {
+                    RegisterUser(userIds, userLogins, userPasswordHashes, userRoles, ref userCount, ref nextUserId);
+                    Pause();
+                }
+            }
+        }
+
+        static int Login(string[] userLogins, string[] userPasswordHashes, int userCount)
+        {
+            Console.WriteLine("=== ВХІД У СИСТЕМУ ===");
+            string login = ReadNormalizedNonEmpty("Логін: ");
+            string password = ReadPassword("Пароль: ");
+
+            int idx = FindUserIndexByLogin(userLogins, userCount, login);
+            string hash = ComputePasswordHash(password);
+
+            if (idx == -1 || userPasswordHashes[idx] != hash)
+            {
+                Console.WriteLine("\nПомилка: невірний логін або пароль.");
+                return -1;
+            }
+
+            Console.WriteLine($"\nУспішний вхід! Вітаємо, {userLogins[idx]}.");
+            return idx;
+        }
+
+        static void RegisterUser(int[] userIds, string[] userLogins, string[] userPasswordHashes, string[] userRoles, ref int userCount, ref int nextUserId)
+        {
+            Console.WriteLine("=== РЕЄСТРАЦІЯ НОВОГО КОРИСТУВАЧА ===");
+            if (userCount >= userIds.Length)
+            {
+                Console.WriteLine("Помилка: сховище користувачів переповнене.");
+                return;
+            }
+
+            string login = ReadNormalizedNonEmpty("Введіть логін: ");
+            if (FindUserIndexByLogin(userLogins, userCount, login) != -1)
+            {
+                Console.WriteLine("Помилка: користувач із таким логіном уже існує (без урахування регістру).");
+                return;
+            }
+
+            string password = ReadPassword("Введіть пароль (не коротший за 4 символи): ");
+            if (password.Length < 4)
+            {
+                Console.WriteLine("Помилка: пароль має бути не коротшим за 4 символи.");
+                return;
+            }
+
+            userIds[userCount] = nextUserId++;
+            userLogins[userCount] = login;
+            userPasswordHashes[userCount] = ComputePasswordHash(password);
+            userRoles[userCount] = RoleUser;
+            userCount++;
+
+            Console.WriteLine($"\nКористувача «{login}» успішно зареєстровано з роллю «{RoleUser}». Тепер можна увійти.");
         }
 
         static void RunEncodingExperiment()
