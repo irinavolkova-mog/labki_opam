@@ -43,7 +43,7 @@ namespace PhotoStudio
             while (isRunning)
             {
                 ShowMenu();
-                int choice = ReadInt("\nОберіть пункт меню: ", 0, 22);
+                int choice = ReadInt("\nОберіть пункт меню: ", 0, 23);
 
                 Console.Clear();
 
@@ -152,6 +152,10 @@ namespace PhotoStudio
                         break;
                     case 22:
                         RunPivotTable(typeIds, typeNames, typeCount, typeCodes, dates, prices, count);
+                        Pause();
+                        break;
+                    case 23:
+                        SearchSessionsMultiField(ids, clients, typeCodes, dates, durations, processedPhotos, prices, isDelivered, count, typeIds, typeNames, typeCount);
                         Pause();
                         break;
                     case 0: isRunning = false; break;
@@ -287,6 +291,7 @@ namespace PhotoStudio
             Console.WriteLine("20. Додати тип зйомки");
             Console.WriteLine("21. Вимкнути / увімкнути тип зйомки");
             Console.WriteLine("22. Зведена таблиця (типи зйомки × місяці)");
+            Console.WriteLine("23. Пошук за всіма текстовими полями (клієнт, тип)");
             Console.WriteLine("0. Вихід");
         }
 
@@ -826,6 +831,62 @@ namespace PhotoStudio
 
             if (found == 0) Console.WriteLine($"\nЗа запитом «{query}» нічого не знайдено.");
             else { PrintTableFooter(); Console.WriteLine($"Знайдено записів: {found}"); }
+        }
+
+        static void SearchSessionsMultiField(
+            int[] ids, string[] clients, int[] typeCodes, DateTime[] dates,
+            int[] durations, int[] processedPhotos, double[] prices, bool[] isDelivered, int count,
+            int[] typeIds, string[] typeNames, int typeCount)
+        {
+            Console.WriteLine("=== ПОШУК ЗА ВСІМА ТЕКСТОВИМИ ПОЛЯМИ ===");
+            if (count == 0)
+            {
+                Console.WriteLine("Сховище порожнє.");
+                return;
+            }
+
+            bool startsWithOnly = ReadSearchModeStartsWith();
+            string query = ReadNormalizedNonEmpty("Введіть пошуковий запит: ");
+            int found = 0;
+
+            string divider = "+------+----------------------+--------------+------------+-------+-------+------------+-------------+--------------------+";
+
+            for (int i = 0; i < count; i++)
+            {
+                string typeName = GetShootTypeNameById(typeIds, typeNames, typeCount, typeCodes[i]);
+                bool matchClient = MatchesText(clients[i], query, startsWithOnly);
+                bool matchType = MatchesText(typeName, query, startsWithOnly);
+
+                if (matchClient || matchType)
+                {
+                    if (found == 0)
+                    {
+                        Console.WriteLine();
+                        Console.WriteLine(divider);
+                        Console.WriteLine($"| {"№",4} | {Fit("Клієнт", 20)} | {Fit("Тип зйомки", 12)} | {Fit("Дата", 10)} | {"Год.",5} | {"Фото",5} | {"Ціна (грн)",10} | {Fit("Статус", 11)} | {Fit("Збіг у полі", 18)} |");
+                        Console.WriteLine(divider);
+                    }
+
+                    string matchedFields;
+                    if (matchClient && matchType) matchedFields = "Клієнт, Тип";
+                    else if (matchClient) matchedFields = "Клієнт";
+                    else matchedFields = "Тип зйомки";
+
+                    string statusText = isDelivered[i] ? "Віддано" : "У роботі";
+                    Console.WriteLine($"| {ids[i],4} | {Fit(clients[i], 20)} | {Fit(typeName, 12)} | {dates[i]:dd.MM.yyyy} | {durations[i],5} | {processedPhotos[i],5} | {prices[i],10:F2} | {Fit(statusText, 11)} | {Fit(matchedFields, 18)} |");
+                    found++;
+                }
+            }
+
+            if (found == 0)
+            {
+                Console.WriteLine($"\nЗа запитом «{query}» (режим: {(startsWithOnly ? "з початку" : "будь-де")}) нічого не знайдено.");
+            }
+            else
+            {
+                Console.WriteLine(divider);
+                Console.WriteLine($"Знайдено записів: {found} (режим: {(startsWithOnly ? "з початку значення" : "будь-де в рядку")})");
+            }
         }
 
         static void SearchSessionsByPriceRange(
