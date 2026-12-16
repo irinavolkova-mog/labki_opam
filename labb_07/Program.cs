@@ -19,7 +19,7 @@ namespace PhotoStudio
             while (isRunning)
             {
                 ShowMenu();
-                int choice = ReadInt("\nОберіть пункт меню: ", 0, 6);
+                int choice = ReadInt("\nОберіть пункт меню: ", 0, 8);
 
                 Console.Clear();
 
@@ -31,6 +31,8 @@ namespace PhotoStudio
                     case 4: ShowTwoWayTable(); break;
                     case 5: RunFillPrices(sessionPrices, ref sessionCount); break;
                     case 6: RunPrintPrices(sessionPrices, sessionCount); break;
+                    case 7: RunFindMaxPrice(sessionPrices, sessionCount); break;
+                    case 8: RunValueVsReferenceDemo(sessionPrices, sessionCount); break;
                     case 0: isRunning = false; break;
                 }
             }
@@ -48,6 +50,8 @@ namespace PhotoStudio
             Console.WriteLine("4. Таблиця завантаженості");
             Console.WriteLine("5. Заповнити масив вартостей фотосесій");
             Console.WriteLine("6. Показати список вартостей фотосесій");
+            Console.WriteLine("7. Знайти найдорожчу фотосесію (out)");
+            Console.WriteLine("8. Демонстрація: значимий vs посилальний тип");
             Console.WriteLine("0. Вихід");
         }
 
@@ -106,6 +110,86 @@ namespace PhotoStudio
             Console.WriteLine("+-------+------------------+");
         }
 
+        static bool FindMaxSessionPrice(double[] values, int count, out double maxPrice, out int maxNumber)
+        {
+            if (count <= 0)
+            {
+                maxPrice = 0;
+                maxNumber = -1;
+                return false;
+            }
+
+            maxPrice = values[0];
+            maxNumber = 1;
+
+            for (int i = 1; i < count; i++)
+            {
+                if (values[i] > maxPrice)
+                {
+                    maxPrice = values[i];
+                    maxNumber = i + 1;
+                }
+            }
+
+            return true;
+        }
+
+        static void RunFindMaxPrice(double[] values, int count)
+        {
+            Console.WriteLine("=== ПОШУК НАЙДОРОЖЧОЇ ФОТОСЕСІЇ ===");
+            if (FindMaxSessionPrice(values, count, out double maxPrice, out int maxNumber))
+            {
+                Console.WriteLine($"Максимальна вартість: {maxPrice:F2} грн");
+                Console.WriteLine($"Номер у списку: №{maxNumber}");
+            }
+            else
+            {
+                Console.WriteLine("Помилка: масив порожній, обчислення неможливе.");
+            }
+            Pause();
+        }
+
+        // Значимий тип передається за значенням — копія змінюється, оригінал залишається без змін
+        static void TryModifyValueType(int countCopy)
+        {
+            countCopy += 10;
+        }
+
+        // Посилальний тип (масив) — передається копія посилання, тому зміна елемента змінює оригінал
+        static void ModifyReferenceType(double[] values, int count)
+        {
+            if (count > 0)
+            {
+                values[0] += 100.0; // Додаємо бонус 100 грн до першого замовлення
+            }
+        }
+
+        static void RunValueVsReferenceDemo(double[] values, int count)
+        {
+            Console.WriteLine("=== ЗВІТ: ЗНАЧИМИЙ (int) VS ПОСИЛАЛЬНИЙ (double[]) ТИП ===\n");
+
+            int demoCount = count;
+            Console.WriteLine($"1. Значимий тип (int без ref):");
+            Console.WriteLine($"   До виклику методу: demoCount = {demoCount}");
+            TryModifyValueType(demoCount);
+            Console.WriteLine($"   Після виклику методу (+10 усередині): demoCount = {demoCount} (не змінився!)\n");
+
+            Console.WriteLine($"2. Посилальний тип (масив double[]):");
+            if (count > 0)
+            {
+                Console.WriteLine($"   До виклику методу: values[0] = {values[0]:F2} грн");
+                ModifyReferenceType(values, count);
+                Console.WriteLine($"   Після виклику методу (+100 грн усередині): values[0] = {values[0]:F2} грн (змінився в оригіналі!)");
+                values[0] -= 100.0; // Повертаємо початкове значення після демонстрації
+            }
+            else
+            {
+                Console.WriteLine("   Спочатку додайте хоча б 1 елемент у масив (пункт 5), щоб побачити зміну елемента.");
+            }
+
+            Pause();
+        }
+
         static void ShowAbout()
         {
             Console.WriteLine("=== ДОВІДКА ===");
@@ -133,7 +217,6 @@ namespace PhotoStudio
 
             return basePrice + (hours * hourlyRate) + (extraPhotos * photoRate);
         }
-
         static void RunPriceCalculation()
         {
             Console.WriteLine("=== РОЗРАХУНОК ВАРТОСТІ ФОТОСЕСІЇ ===");
@@ -205,6 +288,7 @@ namespace PhotoStudio
             {
                 string rowTitle = i < types.Length ? types[i] : $"Тип {i + 1}";
                 Console.Write($"{rowTitle,-14} |");
+
                 int rowSum = 0;
                 for (int j = 0; j < cols; j++)
                 {
