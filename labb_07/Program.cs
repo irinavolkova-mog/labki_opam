@@ -66,18 +66,22 @@ namespace PhotoStudio
                 bool isLoggedIn = true;
                 while (isLoggedIn)
                 {
-                    ShowMenu();
-                    int choice = ReadInt("\nОберіть пункт меню: ", 0, 24);
+                    string currentLogin = userLogins[currentUserIndex];
+                    string currentRole = userRoles[currentUserIndex];
+
+                    ShowMenu(currentLogin, currentRole);
+                    int choice = ReadInt("\nОберіть пункт меню: ", 0, 26);
 
                     Console.Clear();
 
                     switch (choice)
                     {
                         case 1: ShowAbout(); break;
-                        case 2: RunPriceCalculation(); break;
-                        case 3: RunTabulation(); break;
-                        case 4: ShowTwoWayTable(); break;
+                        case 2: RunPriceCalculation(currentRole); break;
+                        case 3: RunTabulation(currentRole); break;
+                        case 4: ShowTwoWayTable(currentRole); break;
                         case 5:
+                            if (!RequireAdmin(currentRole)) { Pause(); break; }
                             Console.WriteLine($"Лічильник у Main до заповнення: {sessionCount}");
                             int available = sessionPrices.Length - sessionCount;
                             if (available > 0)
@@ -98,6 +102,7 @@ namespace PhotoStudio
                             Pause();
                             break;
                         case 6:
+                            if (!RequireAdmin(currentRole)) { Pause(); break; }
                             if (sessionCount < sessionPrices.Length)
                             {
                                 double newValue = ReadDouble("Введіть вартість нової фотосесії (грн, 100 - 100000): ", 100.0, 100000.0);
@@ -110,6 +115,7 @@ namespace PhotoStudio
                             Pause();
                             break;
                         case 7:
+                            if (!RequireAdmin(currentRole)) { Pause(); break; }
                             PrintSessionPrices(sessionPrices, sessionCount);
                             if (sessionCount > 0)
                             {
@@ -127,11 +133,12 @@ namespace PhotoStudio
                             Pause();
                             break;
                         case 10:
+                            if (!RequireAdmin(currentRole)) { Pause(); break; }
                             RunValueVsReferenceDemo(sessionPrices, sessionCount);
                             Pause();
                             break;
                         case 11:
-                            AddPhotoSession(ids, clients, typeCodes, dates, durations, processedPhotos, prices, isDelivered, ref count, ref nextId, typeIds, typeNames, typeActive, typeCount);
+                            AddPhotoSession(ids, clients, typeCodes, dates, durations, processedPhotos, prices, isDelivered, ref count, ref nextId, typeIds, typeNames, typeActive, typeCount, currentRole);
                             Pause();
                             break;
                         case 12:
@@ -139,7 +146,7 @@ namespace PhotoStudio
                             Pause();
                             break;
                         case 13:
-                            SeedDemoSessions(ids, clients, typeCodes, dates, durations, processedPhotos, prices, isDelivered, ref count, ref nextId);
+                            SeedDemoSessions(ids, clients, typeCodes, dates, durations, processedPhotos, prices, isDelivered, ref count, ref nextId, currentRole);
                             Pause();
                             break;
                         case 14:
@@ -151,11 +158,11 @@ namespace PhotoStudio
                             Pause();
                             break;
                         case 16:
-                            EditPhotoSession(ids, clients, typeCodes, dates, durations, processedPhotos, prices, isDelivered, count, typeIds, typeNames, typeActive, typeCount);
+                            EditPhotoSession(ids, clients, typeCodes, dates, durations, processedPhotos, prices, isDelivered, count, typeIds, typeNames, typeActive, typeCount, currentRole);
                             Pause();
                             break;
                         case 17:
-                            DeletePhotoSession(ids, clients, typeCodes, dates, durations, processedPhotos, prices, isDelivered, ref count);
+                            DeletePhotoSession(ids, clients, typeCodes, dates, durations, processedPhotos, prices, isDelivered, ref count, currentRole);
                             Pause();
                             break;
                         case 18:
@@ -167,11 +174,11 @@ namespace PhotoStudio
                             Pause();
                             break;
                         case 20:
-                            AddShootType(typeIds, typeNames, typeActive, ref typeCount, ref nextTypeId);
+                            AddShootType(typeIds, typeNames, typeActive, ref typeCount, ref nextTypeId, currentRole);
                             Pause();
                             break;
                         case 21:
-                            ToggleShootTypeActive(typeIds, typeNames, typeActive, typeCount);
+                            ToggleShootTypeActive(typeIds, typeNames, typeActive, typeCount, currentRole);
                             Pause();
                             break;
                         case 22:
@@ -186,6 +193,13 @@ namespace PhotoStudio
                             RunEncodingExperiment();
                             Pause();
                             break;
+                        case 25:
+                            ChangePassword(userLogins, userPasswordHashes, currentUserIndex);
+                            Pause();
+                            break;
+                        case 26:
+                            isLoggedIn = false;
+                            break;
                         case 0:
                             isLoggedIn = false;
                             isAppRunning = false;
@@ -197,7 +211,7 @@ namespace PhotoStudio
             Console.WriteLine("Роботу завершено.");
         }
 
-        // --- Методи безпеки та досліду з кодами (Лабораторна 14, крок 2) ---
+        // --- Методи безпеки, ролей, хешування та досліду з кодами (Лабораторна 14) ---
 
         static string ComputePasswordHash(string password)
         {
@@ -239,6 +253,16 @@ namespace PhotoStudio
                 }
             }
             return sb.ToString();
+        }
+
+        static bool RequireAdmin(string currentRole)
+        {
+            if (currentRole == RoleAdmin)
+            {
+                return true;
+            }
+            Console.WriteLine("Відмовлено: ця дія доступна лише для ролі «адміністратор».");
+            return false;
         }
 
         static void InitDefaultAdmin(int[] userIds, string[] userLogins, string[] userPasswordHashes, string[] userRoles, ref int userCount, ref int nextUserId)
@@ -350,6 +374,34 @@ namespace PhotoStudio
             userCount++;
 
             Console.WriteLine($"\nКористувача «{login}» успішно зареєстровано з роллю «{RoleUser}». Тепер можна увійти.");
+        }
+
+        static void ChangePassword(string[] userLogins, string[] userPasswordHashes, int currentUserIndex)
+        {
+            Console.WriteLine($"=== ЗМІНА ПАРОЛЯ ({userLogins[currentUserIndex]}) ===");
+            string currentPassword = ReadPassword("Введіть поточний пароль: ");
+            if (ComputePasswordHash(currentPassword) != userPasswordHashes[currentUserIndex])
+            {
+                Console.WriteLine("Помилка: поточний пароль невірний.");
+                return;
+            }
+
+            string newPassword1 = ReadPassword("Введіть новий пароль (не коротший за 4 символи): ");
+            if (newPassword1.Length < 4)
+            {
+                Console.WriteLine("Помилка: новий пароль має бути не коротшим за 4 символи.");
+                return;
+            }
+
+            string newPassword2 = ReadPassword("Повторіть новий пароль: ");
+            if (newPassword1 != newPassword2)
+            {
+                Console.WriteLine("Помилка: нові паролі не збігаються.");
+                return;
+            }
+
+            userPasswordHashes[currentUserIndex] = ComputePasswordHash(newPassword1);
+            Console.WriteLine("\nПароль успішно змінено!");
         }
 
         static void RunEncodingExperiment()
@@ -487,35 +539,54 @@ namespace PhotoStudio
             return mode == 2;
         }
 
-        static void ShowMenu()
+        static void ShowMenu(string currentLogin, string currentRole)
         {
+            bool isAdmin = currentRole == RoleAdmin;
             Console.Clear();
-            Console.WriteLine("=== ФОТОСТУДІЯ: ГОЛОВНЕ МЕНЮ ===");
+            Console.WriteLine($"=== ФОТОСТУДІЯ: ГОЛОВНЕ МЕНЮ [{currentLogin} | роль: {currentRole}] ===");
             Console.WriteLine("1. Довідка");
-            Console.WriteLine("2. Розрахунок вартості замовлення");
-            Console.WriteLine("3. Табулювання вартості");
-            Console.WriteLine("4. Таблиця завантаженості");
-            Console.WriteLine("5. Заповнити масив вартостей (кілька значень)");
-            Console.WriteLine("6. Додати значення вартості");
-            Console.WriteLine("7. Видалити вартість за номером");
+            if (isAdmin)
+            {
+                Console.WriteLine("2. Розрахунок вартості замовлення");
+                Console.WriteLine("3. Табулювання вартості");
+                Console.WriteLine("4. Таблиця завантаженості");
+                Console.WriteLine("5. Заповнити масив вартостей (кілька значень)");
+                Console.WriteLine("6. Додати значення вартості");
+                Console.WriteLine("7. Видалити вартість за номером");
+            }
             Console.WriteLine("8. Показати список вартостей");
             Console.WriteLine("9. Показати статистику вартостей");
-            Console.WriteLine("10. Демонстрація: значимий vs посилальний тип");
-            Console.WriteLine("11. Додати фотосесію (новий запис у сховище)");
+            if (isAdmin)
+            {
+                Console.WriteLine("10. Демонстрація: значимий vs посилальний тип");
+                Console.WriteLine("11. Додати фотосесію (новий запис у сховище)");
+            }
             Console.WriteLine("12. Показати всі фотосесії (таблиця та підсумок)");
-            Console.WriteLine("13. Заповнити сховище тестовими записами (6 шт.)");
+            if (isAdmin)
+            {
+                Console.WriteLine("13. Заповнити сховище тестовими записами (6 шт.)");
+            }
             Console.WriteLine("14. Пошук фотосесій за клієнтом");
             Console.WriteLine("15. Пошук фотосесій за діапазоном ціни");
-            Console.WriteLine("16. Змінити запис фотосесії за номером");
-            Console.WriteLine("17. Видалити фотосесію за номером");
+            if (isAdmin)
+            {
+                Console.WriteLine("16. Змінити запис фотосесії за номером");
+                Console.WriteLine("17. Видалити фотосесію за номером");
+            }
             Console.WriteLine("18. Підсумки");
             Console.WriteLine("--- Довідник типів зйомки та зведена таблиця ---");
             Console.WriteLine("19. Переглянути всі типи зйомки");
-            Console.WriteLine("20. Додати тип зйомки");
-            Console.WriteLine("21. Вимкнути / увімкнути тип зйомки");
+            if (isAdmin)
+            {
+                Console.WriteLine("20. Додати тип зйомки");
+                Console.WriteLine("21. Вимкнути / увімкнути тип зйомки");
+            }
             Console.WriteLine("22. Зведена таблиця (типи зйомки × місяці)");
             Console.WriteLine("23. Пошук за всіма текстовими полями (клієнт, тип)");
+            Console.WriteLine("--- Додатково та акаунт ---");
             Console.WriteLine("24. Дослід із кодами (UTF-8)");
+            Console.WriteLine("25. Змінити пароль");
+            Console.WriteLine("26. Вийти з акаунту");
             Console.WriteLine("0. Вихід");
         }
 
@@ -574,8 +645,10 @@ namespace PhotoStudio
             Console.WriteLine($"Усього позицій у довіднику: {typeCount}");
         }
 
-        static void AddShootType(int[] typeIds, string[] typeNames, bool[] typeActive, ref int typeCount, ref int nextTypeId)
+        static void AddShootType(int[] typeIds, string[] typeNames, bool[] typeActive, ref int typeCount, ref int nextTypeId, string currentRole)
         {
+            if (!RequireAdmin(currentRole)) return;
+
             Console.WriteLine("=== ДОДАВАННЯ ТИПУ ЗЙОМКИ ===");
             if (typeCount >= typeIds.Length)
             {
@@ -603,8 +676,10 @@ namespace PhotoStudio
             Console.WriteLine($"Тип зйомки «{name}» додано під кодом {typeIds[typeCount - 1]}.");
         }
 
-        static void ToggleShootTypeActive(int[] typeIds, string[] typeNames, bool[] typeActive, int typeCount)
+        static void ToggleShootTypeActive(int[] typeIds, string[] typeNames, bool[] typeActive, int typeCount, string currentRole)
         {
+            if (!RequireAdmin(currentRole)) return;
+
             Console.WriteLine("=== ВИМКНЕННЯ / УВІМКНЕННЯ ТИПУ ЗЙОМКИ ===");
             PrintShootTypes(typeIds, typeNames, typeActive, typeCount);
 
@@ -870,8 +945,11 @@ namespace PhotoStudio
             int[] ids, string[] clients, int[] typeCodes, DateTime[] dates,
             int[] durations, int[] processedPhotos, double[] prices, bool[] isDelivered,
             ref int count, ref int nextId,
-            int[] typeIds, string[] typeNames, bool[] typeActive, int typeCount)
+            int[] typeIds, string[] typeNames, bool[] typeActive, int typeCount,
+            string currentRole)
         {
+            if (!RequireAdmin(currentRole)) return;
+
             Console.WriteLine("=== ДОДАВАННЯ НОВОЇ ФОТОСЕСІЇ ===");
             if (count >= ids.Length)
             {
@@ -910,8 +988,11 @@ namespace PhotoStudio
         static void EditPhotoSession(
             int[] ids, string[] clients, int[] typeCodes, DateTime[] dates,
             int[] durations, int[] processedPhotos, double[] prices, bool[] isDelivered, int count,
-            int[] typeIds, string[] typeNames, bool[] typeActive, int typeCount)
+            int[] typeIds, string[] typeNames, bool[] typeActive, int typeCount,
+            string currentRole)
         {
+            if (!RequireAdmin(currentRole)) return;
+
             Console.WriteLine("=== РЕДАГУВАННЯ ФОТОСЕСІЇ ===");
             if (count == 0)
             {
@@ -974,8 +1055,11 @@ namespace PhotoStudio
 
         static void DeletePhotoSession(
             int[] ids, string[] clients, int[] typeCodes, DateTime[] dates,
-            int[] durations, int[] processedPhotos, double[] prices, bool[] isDelivered, ref int count)
+            int[] durations, int[] processedPhotos, double[] prices, bool[] isDelivered, ref int count,
+            string currentRole)
         {
+            if (!RequireAdmin(currentRole)) return;
+
             Console.WriteLine("=== ВИДАЛЕННЯ ФОТОСЕСІЇ ===");
             if (count == 0)
             {
@@ -1181,8 +1265,11 @@ namespace PhotoStudio
         static void SeedDemoSessions(
             int[] ids, string[] clients, int[] typeCodes, DateTime[] dates,
             int[] durations, int[] processedPhotos, double[] prices, bool[] isDelivered,
-            ref int count, ref int nextId)
+            ref int count, ref int nextId,
+            string currentRole)
         {
+            if (!RequireAdmin(currentRole)) return;
+
             Console.WriteLine("=== ЗАПОВНЕННЯ ТЕСТОВИМИ ДАНИМИ ===");
             string[] demoClients = { "Олена Коваленко", "Андрій Мельник", "Ірина Шевченко", "Максим Бондаренко", "Наталія Ткаченко", "Дмитро Савченко" };
             int[] demoCodes = { 1, 3, 2, 4, 5, 6 };
@@ -1437,8 +1524,9 @@ namespace PhotoStudio
 
         static double CalculateSessionCost(double hours, int extraPhotos = 0) => 800.0 + (hours * 650.0) + (extraPhotos * 25.0);
 
-        static void RunPriceCalculation()
+        static void RunPriceCalculation(string currentRole)
         {
+            if (!RequireAdmin(currentRole)) { Pause(); return; }
             Console.WriteLine("=== РОЗРАХУНОК ВАРТОСТІ ФОТОСЕСІЇ ===");
             double hours = ReadDouble("Введіть тривалість зйомки (0.5 - 12): ", 0.5, 12.0);
             int extraPhotos = ReadInt("Кількість додаткових фото (0 - 500): ", 0, 500);
@@ -1446,8 +1534,9 @@ namespace PhotoStudio
             Pause();
         }
 
-        static void RunTabulation()
+        static void RunTabulation(string currentRole)
         {
+            if (!RequireAdmin(currentRole)) { Pause(); return; }
             double start = ReadDouble("Початкова тривалість (0.5 - 10): ", 0.5, 10.0);
             double end = ReadDouble($"Кінцева тривалість ({start} - 24): ", start, 24.0);
             double step = ReadDouble("Крок (0.1 - 5): ", 0.1, 5.0);
@@ -1465,8 +1554,9 @@ namespace PhotoStudio
             Console.WriteLine("+------------------+------------------+");
         }
 
-        static void ShowTwoWayTable()
+        static void ShowTwoWayTable(string currentRole)
         {
+            if (!RequireAdmin(currentRole)) { Pause(); return; }
             int rows = ReadInt("Кількість типів зйомки (1 - 20): ", 1, 20);
             int cols = ReadInt("Кількість днів (1 - 31): ", 1, 31);
             string[] types = { "Портретна", "Сімейна", "Весільна", "Предметна", "LoveStory", "Репортаж" };
