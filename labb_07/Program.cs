@@ -43,7 +43,7 @@ namespace PhotoStudio
             while (isRunning)
             {
                 ShowMenu();
-                int choice = ReadInt("\nОберіть пункт меню: ", 0, 21);
+                int choice = ReadInt("\nОберіть пункт меню: ", 0, 22);
 
                 Console.Clear();
 
@@ -150,6 +150,10 @@ namespace PhotoStudio
                         ToggleShootTypeActive(typeIds, typeNames, typeActive, typeCount);
                         Pause();
                         break;
+                    case 22:
+                        RunPivotTable(typeIds, typeNames, typeCount, typeCodes, dates, prices, count);
+                        Pause();
+                        break;
                     case 0: isRunning = false; break;
                 }
             }
@@ -170,7 +174,8 @@ namespace PhotoStudio
             Console.WriteLine("7. Видалити вартість за номером");
             Console.WriteLine("8. Показати список вартостей");
             Console.WriteLine("9. Показати статистику вартостей");
-            Console.WriteLine("10. Демонстрація: значимий vs посилальний тип"); Console.WriteLine("11. Додати фотосесію (новий запис у сховище)");
+            Console.WriteLine("10. Демонстрація: значимий vs посилальний тип");
+            Console.WriteLine("11. Додати фотосесію (новий запис у сховище)");
             Console.WriteLine("12. Показати всі фотосесії (таблиця та підсумок)");
             Console.WriteLine("13. Заповнити сховище тестовими записами (6 шт.)");
             Console.WriteLine("14. Пошук фотосесій за клієнтом");
@@ -178,10 +183,11 @@ namespace PhotoStudio
             Console.WriteLine("16. Змінити запис фотосесії за номером");
             Console.WriteLine("17. Видалити фотосесію за номером");
             Console.WriteLine("18. Підсумки");
-            Console.WriteLine("--- Довідник типів зйомки ---");
+            Console.WriteLine("--- Довідник типів зйомки та зведена таблиця ---");
             Console.WriteLine("19. Переглянути всі типи зйомки");
             Console.WriteLine("20. Додати тип зйомки");
             Console.WriteLine("21. Вимкнути / увімкнути тип зйомки");
+            Console.WriteLine("22. Зведена таблиця (типи зйомки × місяці)");
             Console.WriteLine("0. Вихід");
         }
 
@@ -293,6 +299,149 @@ namespace PhotoStudio
             Console.WriteLine($"Позицію «{typeNames[idx]}» (код {id}) {state}.");
         }
 
+        static int SelectActiveShootType(int[] typeIds, string[] typeNames, bool[] typeActive, int typeCount)
+        {
+            int activeCount = 0;
+            Console.WriteLine("\nДоступні активні типи зйомки:");
+            for (int i = 0; i < typeCount; i++)
+            {
+                if (typeActive[i])
+                {
+                    Console.WriteLine($"  {typeIds[i]}. {typeNames[i]}");
+                    activeCount++;
+                }
+            }
+
+            if (activeCount == 0)
+            {
+                Console.WriteLine("Помилка: у довіднику немає жодного активного типу зйомки.");
+                return -1;
+            }
+
+            while (true)
+            {
+                int selectedId = ReadInt("Оберіть код активного типу зйомки: ", 1, int.MaxValue);
+                int idx = FindTypeIndexById(typeIds, typeCount, selectedId);
+                if (idx >= 0 && typeActive[idx])
+                {
+                    return selectedId;
+                }
+                Console.WriteLine("Помилка: оберіть код саме з переліку активних типів вище.");
+            }
+        }
+
+        // Нічого не виводить — тільки рахує й повертає сітку [рядки=типи, стовпці=12 місяців]
+        static double[,] BuildGrid(
+            int[] typeIds, int typeCount,
+            int[] recordTypeCodes, DateTime[] recordDates, double[] recordPrices, int recordCount,
+            bool sumPrices)
+        {
+            const int Months = 12;
+            double[,] grid = new double[typeCount, Months];
+
+            for (int i = 0; i < recordCount; i++)
+            {
+                int row = FindTypeIndexById(typeIds, typeCount, recordTypeCodes[i]);
+                int col = recordDates[i].Month - 1;
+
+                if (row >= 0 && col >= 0 && col < Months)
+                {
+                    grid[row, col] += sumPrices ? recordPrices[i] : 1.0;
+                }
+            }
+
+            return grid;
+        }
+
+        static void RunPivotTable(
+            int[] typeIds, string[] typeNames, int typeCount,
+            int[] recordTypeCodes, DateTime[] recordDates, double[] recordPrices, int recordCount)
+        {
+            Console.WriteLine("=== ЗВЕДЕНА ТАБЛИЦЯ (ТИПИ ЗЙОМКИ × МІСЯЦІ) ===");
+            if (recordCount == 0 || typeCount == 0)
+            {
+                Console.WriteLine("Недостатньо даних для побудови зведеної таблиці.");
+                return;
+            }
+
+            Console.WriteLine("Оберіть режим:");
+            Console.WriteLine("  1. Кількість фотосесій");
+            Console.WriteLine("  2. Сума вартості (грн)");
+            int mode = ReadInt("Ваш вибір (1 - 2): ", 1, 2);
+            bool sumPrices = (mode == 2);
+
+            double[,] grid = BuildGrid(typeIds, typeCount, recordTypeCodes, recordDates, recordPrices, recordCount, sumPrices);
+            Console.WriteLine();
+            PrintPivotTable(grid, typeNames, typeCount, sumPrices);
+        }
+
+        static void PrintPivotTable(double[,] grid, string[] typeNames, int typeCount, bool sumPrices)
+        {
+            const int Months = 12;
+            string[] monthLabels = { "Січ", "Лют", "Бер", "Кві", "Тра", "Чер", "Лип", "Сер", "Вер", "Жов", "Лис", "Гру" };
+            int colW = sumPrices ? 8 : 5;
+
+            Console.Write($"{"Тип зйомки",-14} |");
+            for (int m = 0; m < Months; m++)
+            {
+                Console.Write($" {monthLabels[m].PadLeft(colW)} |");
+            }
+            Console.WriteLine($" {"Разом".PadLeft(colW)} |");
+
+            PrintPivotDivider(Months, colW);
+
+            double[] colSums = new double[Months];
+            double sumOfRowTotals = 0;
+
+            for (int r = 0; r < typeCount; r++)
+            {
+                string rowName = typeNames[r].Length > 14 ? typeNames[r].Substring(0, 14) : typeNames[r];
+                Console.Write($"{rowName,-14} |");
+
+                double rowSum = 0;
+                for (int m = 0; m < Months; m++)
+                {
+                    double val = grid[r, m];
+                    rowSum += val;
+                    colSums[m] += val;
+                    string cell = sumPrices ? $"{val:F0}" : $"{(int)val}";
+                    Console.Write($" {cell.PadLeft(colW)} |");
+                }
+
+                sumOfRowTotals += rowSum;
+                string rowTotalStr = sumPrices ? $"{rowSum:F0}" : $"{(int)rowSum}";
+                Console.WriteLine($" {rowTotalStr.PadLeft(colW)} |");
+            }
+
+            PrintPivotDivider(Months, colW);
+
+            double sumOfColTotals = 0;
+            Console.Write($"{"Разом",-14} |");
+            for (int m = 0; m < Months; m++)
+            {
+                sumOfColTotals += colSums[m];
+                string colTotalStr = sumPrices ? $"{colSums[m]:F0}" : $"{(int)colSums[m]}";
+                Console.Write($" {colTotalStr.PadLeft(colW)} |");
+            }
+
+            string grandStr = sumPrices ? $"{sumOfRowTotals:F0}" : $"{(int)sumOfRowTotals}";
+            Console.WriteLine($" {grandStr.PadLeft(colW)} |");
+
+            bool checkOk = Math.Abs(sumOfRowTotals - sumOfColTotals) < 0.0001;
+            Console.WriteLine($"\nРежим: {(sumPrices ? "сума вартості (грн)" : "кількість записів")}");
+            Console.WriteLine($"Перевірка підсумків: сума рядків = {sumOfRowTotals:F2}, сума стовпців = {sumOfColTotals:F2} — {(checkOk ? "ЗБІГАЄТЬСЯ" : "ПОМИЛКА")}");
+        }
+
+        static void PrintPivotDivider(int cols, int colW)
+        {
+            Console.Write(new string('-', 15) + "+");
+            for (int j = 0; j < cols + 1; j++)
+            {
+                Console.Write(new string('-', colW + 2) + "+");
+            }
+            Console.WriteLine();
+        }
+
         static void PrintTableHeader()
         {
             string divider = "+------+----------------------+--------------+------------+-------+-------+------------+-------------+";
@@ -370,7 +519,7 @@ namespace PhotoStudio
         {
             Console.WriteLine("=== ПІДСУМКИ ПО СХОВИЩУ ФОТОСТУДІЇ ===");
             if (!CalculateStorageSummary(ids, prices, isDelivered, count,
-                    out int completedCount, out int inProgressCount,
+                out int completedCount, out int inProgressCount,
                 out double maxPrice, out int maxId,
                 out double minPrice, out int minId, out double averagePrice))
             {
@@ -407,8 +556,13 @@ namespace PhotoStudio
                 return;
             }
 
+            int typeCode = SelectActiveShootType(typeIds, typeNames, typeActive, typeCount);
+            if (typeCode == -1)
+            {
+                return;
+            }
+
             string client = ReadNonEmptyString("Введіть ім'я та прізвище клієнта: ");
-            int typeCode = ReadInt("Введіть код типу зйомки: ", 1, int.MaxValue);
             DateTime date = ReadDate("Введіть дату зйомки (рррр-мм-дд або дд.мм.рррр): ");
             int duration = ReadInt("Введіть тривалість у годинах (1 - 24): ", 1, 24);
             int photos = ReadInt("Введіть кількість оброблених фото (0 - 2000): ", 0, 2000);
@@ -452,8 +606,32 @@ namespace PhotoStudio
 
             Console.WriteLine($"\nРедагування замовлення №{ids[index]} (Enter — залишити без змін):\n");
             string newClient = ReadOptionalString($"Клієнт [{clients[index]}]: ", clients[index]);
+
+            Console.WriteLine("Активні типи зйомки:");
+            for (int i = 0; i < typeCount; i++)
+            {
+                if (typeActive[i]) Console.WriteLine($"  {typeIds[i]}. {typeNames[i]}");
+            }
+
             string currentTypeName = GetShootTypeNameById(typeIds, typeNames, typeCount, typeCodes[index]);
-            int newTypeCode = ReadOptionalInt($"Код типу зйомки [{typeCodes[index]} ({currentTypeName})]: ", 1, int.MaxValue, typeCodes[index]);
+            int newTypeCode = typeCodes[index];
+            while (true)
+            {
+                Console.Write($"Код типу зйомки [{typeCodes[index]} ({currentTypeName})]: ");
+                string input = (Console.ReadLine() ?? string.Empty).Trim();
+                if (input.Length == 0) break;
+                if (int.TryParse(input, out int parsedId))
+                {
+                    int idx = FindTypeIndexById(typeIds, typeCount, parsedId);
+                    if (idx >= 0 && typeActive[idx])
+                    {
+                        newTypeCode = parsedId;
+                        break;
+                    }
+                }
+                Console.WriteLine("Помилка: введіть код активного типу зйомки або натисніть Enter.");
+            }
+
             DateTime newDate = ReadOptionalDate($"Дата зйомки [{dates[index]:dd.MM.yyyy}]: ", dates[index]);
             int newDuration = ReadOptionalInt($"Тривалість у годинах [{durations[index]}]: ", 1, 24, durations[index]);
             int newPhotos = ReadOptionalInt($"Кількість оброблених фото [{processedPhotos[index]}]: ", 0, 2000, processedPhotos[index]);
@@ -730,6 +908,7 @@ namespace PhotoStudio
         {
             return ReadOptionalInt(prompt, 0, 1, currentValue ? 1 : 0) == 1;
         }
+
         static string ReadNonEmptyString(string prompt)
         {
             while (true)
@@ -911,6 +1090,7 @@ namespace PhotoStudio
             Console.WriteLine($" {totalSum,7} |");
             Pause();
         }
+
         static double ReadDouble(string prompt, double min, double max)
         {
             while (true)
