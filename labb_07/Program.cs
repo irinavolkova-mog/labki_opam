@@ -161,6 +161,87 @@ namespace PhotoStudio
             Console.WriteLine("Роботу завершено.");
         }
 
+        // --- Методи нормалізації, перевірки та форматування (Лабораторна 13) ---
+
+        static string Normalize(string text)
+        {
+            if (string.IsNullOrWhiteSpace(text))
+                return string.Empty;
+
+            string trimmed = text.Trim();
+            StringBuilder sb = new StringBuilder();
+            bool prevSpace = false;
+
+            foreach (char c in trimmed)
+            {
+                if (char.IsWhiteSpace(c))
+                {
+                    if (!prevSpace)
+                    {
+                        sb.Append(' ');
+                        prevSpace = true;
+                    }
+                }
+                else
+                {
+                    sb.Append(c);
+                    prevSpace = false;
+                }
+            }
+
+            return sb.ToString();
+        }
+
+        static string Fit(string text, int width)
+        {
+            if (width <= 0)
+                return string.Empty;
+
+            string value = text ?? string.Empty;
+
+            if (value.Length > width)
+            {
+                if (width <= 3)
+                    return value.Substring(0, width);
+                return value.Substring(0, width - 3) + "...";
+            }
+
+            return value.PadRight(width);
+        }
+
+        static bool IsValidTextField(string text, out string error)
+        {
+            string normalized = Normalize(text);
+            if (normalized.Length == 0)
+            {
+                error = "рядок не може бути порожнім.";
+                return false;
+            }
+
+            int letterCount = 0;
+            foreach (char c in normalized)
+            {
+                bool isAllowed = char.IsLetter(c) || c == ' ' || c == '-' || c == '\'' || c == '’' || c == '`';
+                if (!isAllowed)
+                {
+                    error = $"недопустимий символ «{c}». Дозволені лише літери, пробіли, дефіси та апострофи.";
+                    return false;
+                }
+
+                if (char.IsLetter(c))
+                    letterCount++;
+            }
+
+            if (letterCount < 2)
+            {
+                error = "значення має містити щонайменше дві літери.";
+                return false;
+            }
+
+            error = string.Empty;
+            return true;
+        }
+
         static void ShowMenu()
         {
             Console.Clear();
@@ -197,7 +278,7 @@ namespace PhotoStudio
             for (int i = 0; i < defaults.Length && typeCount < typeIds.Length; i++)
             {
                 typeIds[typeCount] = nextTypeId;
-                typeNames[typeCount] = defaults[i];
+                typeNames[typeCount] = Normalize(defaults[i]);
                 typeActive[typeCount] = true;
                 typeCount++;
                 nextTypeId++;
@@ -233,13 +314,13 @@ namespace PhotoStudio
 
             string divider = "+------+----------------------+-------------+";
             Console.WriteLine(divider);
-            Console.WriteLine($"| {"Код",4} | {"Назва",-20} | {"Стан",-11} |");
+            Console.WriteLine($"| {"Код",4} | {Fit("Назва", 20)} | {Fit("Стан", 11)} |");
             Console.WriteLine(divider);
 
             for (int i = 0; i < typeCount; i++)
             {
                 string status = typeActive[i] ? "Активний" : "Вимкнено";
-                Console.WriteLine($"| {typeIds[i],4} | {typeNames[i],-20} | {status,-11} |");
+                Console.WriteLine($"| {typeIds[i],4} | {Fit(typeNames[i], 20)} | {Fit(status, 11)} |");
             }
 
             Console.WriteLine(divider);
@@ -255,11 +336,11 @@ namespace PhotoStudio
                 return;
             }
 
-            string name = ReadNonEmptyString("Введіть назву нового типу зйомки: ");
+            string name = ReadValidatedText("Введіть назву нового типу зйомки: ");
 
             for (int i = 0; i < typeCount; i++)
             {
-                if (string.Equals(typeNames[i], name, StringComparison.OrdinalIgnoreCase))
+                if (string.Equals(Normalize(typeNames[i]), name, StringComparison.OrdinalIgnoreCase))
                 {
                     Console.WriteLine($"Помилка: тип зйомки «{name}» уже існує в довіднику (код {typeIds[i]}).");
                     return;
@@ -381,7 +462,7 @@ namespace PhotoStudio
             string[] monthLabels = { "Січ", "Лют", "Бер", "Кві", "Тра", "Чер", "Лип", "Сер", "Вер", "Жов", "Лис", "Гру" };
             int colW = sumPrices ? 8 : 5;
 
-            Console.Write($"{"Тип зйомки",-14} |");
+            Console.Write($"{Fit("Тип зйомки", 14)} |");
             for (int m = 0; m < Months; m++)
             {
                 Console.Write($" {monthLabels[m].PadLeft(colW)} |");
@@ -395,8 +476,7 @@ namespace PhotoStudio
 
             for (int r = 0; r < typeCount; r++)
             {
-                string rowName = typeNames[r].Length > 14 ? typeNames[r].Substring(0, 14) : typeNames[r];
-                Console.Write($"{rowName,-14} |");
+                Console.Write($"{Fit(typeNames[r], 14)} |");
 
                 double rowSum = 0;
                 for (int m = 0; m < Months; m++)
@@ -416,7 +496,7 @@ namespace PhotoStudio
             PrintPivotDivider(Months, colW);
 
             double sumOfColTotals = 0;
-            Console.Write($"{"Разом",-14} |");
+            Console.Write($"{Fit("Разом", 14)} |");
             for (int m = 0; m < Months; m++)
             {
                 sumOfColTotals += colSums[m];
@@ -446,17 +526,14 @@ namespace PhotoStudio
         {
             string divider = "+------+----------------------+--------------+------------+-------+-------+------------+-------------+";
             Console.WriteLine(divider);
-            Console.WriteLine($"| {"№",4} | {"Клієнт",-20} | {"Тип зйомки",-12} | {"Дата",-10} | {"Год.",5} | {"Фото",5} | {"Ціна (грн)",10} | {"Статус",-11} |");
+            Console.WriteLine($"| {"№",4} | {Fit("Клієнт", 20)} | {Fit("Тип зйомки", 12)} | {Fit("Дата", 10)} | {"Год.",5} | {"Фото",5} | {"Ціна (грн)",10} | {Fit("Статус", 11)} |");
             Console.WriteLine(divider);
         }
 
         static void PrintTableRow(int id, string client, string typeName, DateTime date, int duration, int photos, double price, bool delivered)
         {
-            string clientDisplay = client.Length > 20 ? client.Substring(0, 17) + "..." : client;
-            string typeDisplay = typeName.Length > 12 ? typeName.Substring(0, 12) : typeName;
             string statusText = delivered ? "Віддано" : "У роботі";
-
-            Console.WriteLine($"| {id,4} | {clientDisplay,-20} | {typeDisplay,-12} | {date:dd.MM.yyyy} | {duration,5} | {photos,5} | {price,10:F2} | {statusText,-11} |");
+            Console.WriteLine($"| {id,4} | {Fit(client, 20)} | {Fit(typeName, 12)} | {date:dd.MM.yyyy} | {duration,5} | {photos,5} | {price,10:F2} | {Fit(statusText, 11)} |");
         }
 
         static void PrintTableFooter()
@@ -562,7 +639,7 @@ namespace PhotoStudio
                 return;
             }
 
-            string client = ReadNonEmptyString("Введіть ім'я та прізвище клієнта: ");
+            string client = ReadValidatedText("Введіть ім'я та прізвище клієнта: ");
             DateTime date = ReadDate("Введіть дату зйомки (рррр-мм-дд або дд.мм.рррр): ");
             int duration = ReadInt("Введіть тривалість у годинах (1 - 24): ", 1, 24);
             int photos = ReadInt("Введіть кількість оброблених фото (0 - 2000): ", 0, 2000);
@@ -605,7 +682,7 @@ namespace PhotoStudio
             }
 
             Console.WriteLine($"\nРедагування замовлення №{ids[index]} (Enter — залишити без змін):\n");
-            string newClient = ReadOptionalString($"Клієнт [{clients[index]}]: ", clients[index]);
+            string newClient = ReadOptionalValidatedText($"Клієнт [{clients[index]}]: ", clients[index]);
 
             Console.WriteLine("Активні типи зйомки:");
             for (int i = 0; i < typeCount; i++)
@@ -669,7 +746,7 @@ namespace PhotoStudio
             }
 
             Console.Write($"Видалити замовлення №{id} ({clients[index]}, {prices[index]:F2} грн)? (так/ні): ");
-            string answer = (Console.ReadLine() ?? string.Empty).Trim().ToLower();
+            string answer = Normalize(Console.ReadLine() ?? string.Empty).ToLower();
             if (answer != "так")
             {
                 Console.WriteLine("Видалення скасовано.");
@@ -714,7 +791,7 @@ namespace PhotoStudio
                 return;
             }
 
-            string query = ReadNonEmptyString("Введіть частину імені або прізвища клієнта: ");
+            string query = ReadNormalizedNonEmpty("Введіть частину імені або прізвища клієнта: ");
             int foundCount = 0;
 
             for (int i = 0; i < count; i++)
@@ -746,21 +823,21 @@ namespace PhotoStudio
 
             double minPrice = ReadDouble("Введіть нижню межу ціни (грн, від 0): ", 0.0, 200000.0);
             double maxPrice = ReadDouble($"Введіть верхню межу ціни (грн, від {minPrice} до 200000): ", minPrice, 200000.0);
-            int foundCount = 0;
+            int found = 0;
 
             for (int i = 0; i < count; i++)
             {
                 if (prices[i] >= minPrice && prices[i] <= maxPrice)
                 {
-                    if (foundCount == 0) { Console.WriteLine(); PrintTableHeader(); }
+                    if (found == 0) { Console.WriteLine(); PrintTableHeader(); }
                     string typeName = GetShootTypeNameById(typeIds, typeNames, typeCount, typeCodes[i]);
                     PrintTableRow(ids[i], clients[i], typeName, dates[i], durations[i], processedPhotos[i], prices[i], isDelivered[i]);
-                    foundCount++;
+                    found++;
                 }
             }
 
-            if (foundCount == 0) Console.WriteLine($"\nФотосесій із ціною від {minPrice:F2} до {maxPrice:F2} грн не знайдено.");
-            else { PrintTableFooter(); Console.WriteLine($"Знайдено записів: {foundCount}"); }
+            if (found == 0) Console.WriteLine($"\nФотосесій із ціною від {minPrice:F2} до {maxPrice:F2} грн не знайдено.");
+            else { PrintTableFooter(); Console.WriteLine($"Знайдено записів: {found}"); }
         }
 
         static int CountCompletedOrders(bool[] isDelivered, int count)
@@ -824,7 +901,7 @@ namespace PhotoStudio
             for (int i = 0; i < demoClients.Length && count < ids.Length; i++)
             {
                 ids[count] = nextId;
-                clients[count] = demoClients[i];
+                clients[count] = Normalize(demoClients[i]);
                 typeCodes[count] = demoCodes[i];
                 dates[count] = demoDates[i];
                 durations[count] = demoDurations[i];
@@ -839,11 +916,49 @@ namespace PhotoStudio
             Console.WriteLine($"Успішно додано {added} тестових записів. Поточна кількість у сховищі: {count}.");
         }
 
-        static string ReadOptionalString(string prompt, string currentValue)
+        static string ReadValidatedText(string prompt)
         {
-            Console.Write(prompt);
-            string input = (Console.ReadLine() ?? string.Empty).Trim();
-            return input.Length == 0 ? currentValue : input;
+            while (true)
+            {
+                Console.Write(prompt);
+                string input = Console.ReadLine() ?? string.Empty;
+                string normalized = Normalize(input);
+                if (IsValidTextField(normalized, out string error))
+                {
+                    return normalized;
+                }
+                Console.WriteLine($"Помилка: {error}");
+            }
+        }
+
+        static string ReadOptionalValidatedText(string prompt, string currentValue)
+        {
+            while (true)
+            {
+                Console.Write(prompt);
+                string input = Console.ReadLine() ?? string.Empty;
+                if (string.IsNullOrWhiteSpace(input))
+                {
+                    return currentValue;
+                }
+                string normalized = Normalize(input);
+                if (IsValidTextField(normalized, out string error))
+                {
+                    return normalized;
+                }
+                Console.WriteLine($"Помилка: {error}");
+            }
+        }
+
+        static string ReadNormalizedNonEmpty(string prompt)
+        {
+            while (true)
+            {
+                Console.Write(prompt);
+                string normalized = Normalize(Console.ReadLine() ?? string.Empty);
+                if (normalized.Length > 0) return normalized;
+                Console.WriteLine("Помилка: рядок не може бути порожнім.");
+            }
         }
 
         static int ReadOptionalInt(string prompt, int min, int max, int currentValue)
@@ -907,17 +1022,6 @@ namespace PhotoStudio
         static bool ReadOptionalBool(string prompt, bool currentValue)
         {
             return ReadOptionalInt(prompt, 0, 1, currentValue ? 1 : 0) == 1;
-        }
-
-        static string ReadNonEmptyString(string prompt)
-        {
-            while (true)
-            {
-                Console.Write(prompt);
-                string input = (Console.ReadLine() ?? string.Empty).Trim();
-                if (input.Length > 0) return input;
-                Console.WriteLine("Помилка: рядок не може бути порожнім.");
-            }
         }
 
         static DateTime ReadDate(string prompt)
@@ -1067,14 +1171,14 @@ namespace PhotoStudio
             int[] colSums = new int[cols];
             int totalSum = 0;
 
-            Console.Write($"{"Тип зйомки",-14} |");
+            Console.Write($"{Fit("Тип зйомки", 14)} |");
             for (int j = 0; j < cols; j++) Console.Write($" {(j < days.Length ? days[j] : $"Д{j + 1}"),6} |");
             Console.WriteLine($" {"Разом",7} |");
             PrintDivider(cols);
 
             for (int i = 0; i < rows; i++)
             {
-                Console.Write($"{(i < types.Length ? types[i] : $"Тип {i + 1}"),-14} |");
+                Console.Write($"{Fit(i < types.Length ? types[i] : $"Тип {i + 1}", 14)} |");
                 int rowSum = 0;
                 for (int j = 0; j < cols; j++)
                 {
@@ -1085,7 +1189,7 @@ namespace PhotoStudio
                 Console.WriteLine($" {rowSum,7} |");
             }
             PrintDivider(cols);
-            Console.Write($"{"Підсумок",-14} |");
+            Console.Write($"{Fit("Підсумок", 14)} |");
             for (int j = 0; j < cols; j++) Console.Write($" {colSums[j],6} |");
             Console.WriteLine($" {totalSum,7} |");
             Pause();
