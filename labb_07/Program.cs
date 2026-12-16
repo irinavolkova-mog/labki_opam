@@ -28,8 +28,9 @@ namespace PhotoStudio
                 switch (choice)
                 {
                     case 1: ShowAbout(); break;
-                    case 2: TabulatePrice(); break;
-                    case 3: ShowTwoWayTable(); break;
+                    case 2: RunPriceCalculation(); break;
+                    case 3: RunTabulation(); break;
+                    case 4: ShowTwoWayTable(); break;
                     case 0: isRunning = false; break;
                     default: ShowUnknownCommand(); break;
                 }
@@ -43,8 +44,9 @@ namespace PhotoStudio
             Console.Clear();
             Console.WriteLine("=== ФОТОСТУДІЯ: ГОЛОВНЕ МЕНЮ ===");
             Console.WriteLine("1. Довідка");
-            Console.WriteLine("2. Табулювання вартості");
-            Console.WriteLine("3. Таблиця завантаженості");
+            Console.WriteLine("2. Розрахунок вартості замовлення");
+            Console.WriteLine("3. Табулювання вартості");
+            Console.WriteLine("4. Таблиця завантаженості");
             Console.WriteLine("0. Вихід");
             Console.Write("\nОберіть пункт меню: ");
         }
@@ -74,14 +76,40 @@ namespace PhotoStudio
             Pause();
         }
 
-        static void TabulatePrice()
+        // Метод тільки рахує та повертає значення (виведення — у місці виклику)
+        static double CalculateSessionCost(double hours, int extraPhotos = 0)
+        {
+            const double basePrice = 800.0;
+            const double hourlyRate = 650.0;
+            const double photoRate = 25.0;
+
+            return basePrice + (hours * hourlyRate) + (extraPhotos * photoRate);
+        }
+
+        static void RunPriceCalculation()
+        {
+            Console.WriteLine("=== РОЗРАХУНОК ВАРТОСТІ ФОТОСЕСІЇ ===");
+            double hours = 2.5;
+            int extraPhotos = 15;
+
+            double totalCost = CalculateSessionCost(hours, extraPhotos);
+
+            Console.WriteLine($"Тривалість зйомки: {hours:F1} год");
+            Console.WriteLine($"Додаткові оброблені фото: {extraPhotos} шт.");
+            Console.WriteLine($"Загальна вартість замовлення: {totalCost:F2} грн");
+            Pause();
+        }
+
+        static void RunTabulation()
+        {
+            TabulatePrice(1.0, 5.0, 0.5);
+            Pause();
+        }
+
+        static void TabulatePrice(double start, double end, double step)
         {
             Console.WriteLine("=== ТАБУЛЮВАННЯ ВАРТОСТІ ФОТОСЕСІЇ ===");
             Console.WriteLine("Формула: 800 грн (база) + 650 грн/год\n");
-
-            double start = 1.0;
-            double end = 5.0;
-            double step = 0.5;
 
             Console.WriteLine("+------------------+------------------+");
             Console.WriteLine("| Тривалість (год) | Вартість (грн)   |");
@@ -89,12 +117,11 @@ namespace PhotoStudio
 
             for (double hours = start; hours <= end + 0.0001; hours += step)
             {
-                double price = 800.0 + hours * 650.0;
+                double price = CalculateSessionCost(hours);
                 Console.WriteLine($"| {hours,16:F1} | {price,16:F2} |");
             }
 
             Console.WriteLine("+------------------+------------------+");
-            Pause();
         }
 
         static void ShowTwoWayTable()
