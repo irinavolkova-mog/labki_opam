@@ -19,7 +19,7 @@ namespace PhotoStudio
             while (isRunning)
             {
                 ShowMenu();
-                int choice = ReadInt("\nОберіть пункт меню: ", 0, 8);
+                int choice = ReadInt("\nОберіть пункт меню: ", 0, 10);
 
                 Console.Clear();
 
@@ -29,10 +29,60 @@ namespace PhotoStudio
                     case 2: RunPriceCalculation(); break;
                     case 3: RunTabulation(); break;
                     case 4: ShowTwoWayTable(); break;
-                    case 5: RunFillPrices(sessionPrices, ref sessionCount); break;
-                    case 6: RunPrintPrices(sessionPrices, sessionCount); break;
-                    case 7: RunFindMaxPrice(sessionPrices, sessionCount); break;
-                    case 8: RunValueVsReferenceDemo(sessionPrices, sessionCount); break;
+                    case 5:
+                        Console.WriteLine($"Лічильник у Main до заповнення: {sessionCount}");
+                        int available = sessionPrices.Length - sessionCount;
+                        if (available > 0)
+                        {
+                            int n = ReadInt($"Скільки значень додати (1 - {available}): ", 1, available);
+                            double[] batch = new double[n];
+                            for (int i = 0; i < n; i++)
+                            {
+                                batch[i] = ReadDouble($"Вартість фотосесії #{sessionCount + i + 1} (грн, 100 - 100000): ", 100.0, 100000.0);
+                            }
+                            FillSessionPrices(sessionPrices, ref sessionCount, batch);
+                        }
+                        else
+                        {
+                            Console.WriteLine("Масив уже повністю заповнений.");
+                        }
+                        Console.WriteLine($"Лічильник у Main після виклику: {sessionCount}");
+                        Pause();
+                        break;
+                    case 6:
+                        if (sessionCount < sessionPrices.Length)
+                        {
+                            double newValue = ReadDouble("Введіть вартість нової фотосесії (грн, 100 - 100000): ", 100.0, 100000.0);
+                            AddSessionPrice(sessionPrices, ref sessionCount, newValue);
+                        }
+                        else
+                        {
+                            Console.WriteLine("Помилка: масив заповнений (максимум 100 елементів).");
+                        }
+                        Pause();
+                        break;
+                    case 7:
+                        PrintSessionPrices(sessionPrices, sessionCount);
+                        if (sessionCount > 0)
+                        {
+                            // Дозволяємо ввести і вихід за межі, щоб протестувати перевірку всередині RemoveAt
+                            int numberToRemove = ReadInt($"Введіть номер елемента для видалення (1 - {sessionCount}): ", -100, 200);
+                            RemoveAt(sessionPrices, ref sessionCount, numberToRemove - 1);
+                        }
+                        Pause();
+                        break;
+                    case 8:
+                        PrintSessionPrices(sessionPrices, sessionCount);
+                        Pause();
+                        break;
+                    case 9:
+                        ShowStatistics(sessionPrices, sessionCount);
+                        Pause();
+                        break;
+                    case 10:
+                        RunValueVsReferenceDemo(sessionPrices, sessionCount);
+                        Pause();
+                        break;
                     case 0: isRunning = false; break;
                 }
             }
@@ -48,45 +98,57 @@ namespace PhotoStudio
             Console.WriteLine("2. Розрахунок вартості замовлення");
             Console.WriteLine("3. Табулювання вартості");
             Console.WriteLine("4. Таблиця завантаженості");
-            Console.WriteLine("5. Заповнити масив вартостей фотосесій");
-            Console.WriteLine("6. Показати список вартостей фотосесій");
-            Console.WriteLine("7. Знайти найдорожчу фотосесію (out)");
-            Console.WriteLine("8. Демонстрація: значимий vs посилальний тип");
+            Console.WriteLine("5. Заповнити масив вартостей (кілька значень)");
+            Console.WriteLine("6. Додати значення");
+            Console.WriteLine("7. Видалити за номером");
+            Console.WriteLine("8. Показати список вартостей");
+            Console.WriteLine("9. Показати статистику");
+            Console.WriteLine("10. Демонстрація: значимий vs посилальний тип");
             Console.WriteLine("0. Вихід");
         }
 
-        static void RunFillPrices(double[] values, ref int count)
+        // Усередині методів роботи з масивом немає читання з клавіатури — усе передається параметрами
+        static void FillSessionPrices(double[] values, ref int count, double[] newValues)
         {
-            Console.WriteLine($"Поточний лічильник у Main до виклику: {count}");
-            FillSessionPrices(values, ref count);
-            Console.WriteLine($"Лічильник у Main після виклику змінився: {count}");
-            Pause();
-        }
-
-        static void FillSessionPrices(double[] values, ref int count)
-        {
-            Console.WriteLine("=== ЗАПОВНЕННЯ МАСИВУ ВАРТОСТЕЙ ФОТОСЕСІЙ ===");
-            int available = values.Length - count;
-            if (available <= 0)
+            for (int i = 0; i < newValues.Length && count < values.Length; i++)
             {
-                Console.WriteLine("Масив уже повністю заповнений (100 елементів).");
-                return;
-            }
-
-            int toAdd = ReadInt($"Скільки значень додати (1 - {available}): ", 1, available);
-
-            for (int i = 0; i < toAdd; i++)
-            {
-                double price = ReadDouble($"Введіть вартість фотосесії #{count + 1} (грн, 100 - 100000): ", 100.0, 100000.0);
-                values[count] = price;
+                values[count] = newValues[i];
                 count++;
             }
         }
 
-        static void RunPrintPrices(double[] values, int count)
+        static void AddSessionPrice(double[] values, ref int count, double newValue)
         {
-            PrintSessionPrices(values, count);
-            Pause();
+            if (count >= values.Length)
+            {
+                Console.WriteLine("Помилка: масив переповнений.");
+                return;
+            }
+
+            values[count] = newValue;
+            count++;
+            Console.WriteLine($"Замовлення вартістю {newValue:F2} грн додано під №{count}.");
+        }
+
+        static void RemoveAt(double[] values, ref int count, int index)
+        {
+            if (index < 0 || index >= count)
+            {
+                Console.WriteLine($"Помилка: неправильний номер елемента ({index + 1}). Видалення скасовано.");
+                return;
+            }
+
+            double removedValue = values[index];
+
+            for (int i = index; i < count - 1; i++)
+            {
+                values[i] = values[i + 1];
+            }
+
+            values[count - 1] = 0;
+            count--;
+
+            Console.WriteLine($"Елемент №{index + 1} ({removedValue:F2} грн) успішно видалено.");
         }
 
         static void PrintSessionPrices(double[] values, int count)
@@ -134,33 +196,48 @@ namespace PhotoStudio
             return true;
         }
 
-        static void RunFindMaxPrice(double[] values, int count)
+        static void ShowStatistics(double[] values, int count)
         {
-            Console.WriteLine("=== ПОШУК НАЙДОРОЖЧОЇ ФОТОСЕСІЇ ===");
-            if (FindMaxSessionPrice(values, count, out double maxPrice, out int maxNumber))
+            Console.WriteLine("=== СТАТИСТИКА ЗАМОВЛЕНЬ ФОТОСТУДІЇ ===");
+            if (count == 0)
             {
-                Console.WriteLine($"Максимальна вартість: {maxPrice:F2} грн");
-                Console.WriteLine($"Номер у списку: №{maxNumber}");
+                Console.WriteLine("Список порожній. Немає даних для розрахунку статистики.");
+                return;
             }
-            else
+
+            double sum = 0;
+            double minPrice = values[0];
+            int minNumber = 1;
+
+            for (int i = 0; i < count; i++)
             {
-                Console.WriteLine("Помилка: масив порожній, обчислення неможливе.");
+                sum += values[i];
+                if (values[i] < minPrice)
+                {
+                    minPrice = values[i];
+                    minNumber = i + 1;
+                }
             }
-            Pause();
+            FindMaxSessionPrice(values, count, out double maxPrice, out int maxNumber);
+            double average = sum / count;
+
+            Console.WriteLine($"Кількість збережених замовлень: {count}");
+            Console.WriteLine($"Загальна сума: {sum:F2} грн");
+            Console.WriteLine($"Середня вартість фотосесії: {average:F2} грн");
+            Console.WriteLine($"Мінімальна вартість: {minPrice:F2} грн (№{minNumber})");
+            Console.WriteLine($"Максимальна вартість: {maxPrice:F2} грн (№{maxNumber})");
         }
 
-        // Значимий тип передається за значенням — копія змінюється, оригінал залишається без змін
         static void TryModifyValueType(int countCopy)
         {
             countCopy += 10;
         }
 
-        // Посилальний тип (масив) — передається копія посилання, тому зміна елемента змінює оригінал
         static void ModifyReferenceType(double[] values, int count)
         {
             if (count > 0)
             {
-                values[0] += 100.0; // Додаємо бонус 100 грн до першого замовлення
+                values[0] += 100.0;
             }
         }
 
@@ -169,25 +246,23 @@ namespace PhotoStudio
             Console.WriteLine("=== ЗВІТ: ЗНАЧИМИЙ (int) VS ПОСИЛАЛЬНИЙ (double[]) ТИП ===\n");
 
             int demoCount = count;
-            Console.WriteLine($"1. Значимий тип (int без ref):");
+            Console.WriteLine("1. Значимий тип (int без ref):");
             Console.WriteLine($"   До виклику методу: demoCount = {demoCount}");
             TryModifyValueType(demoCount);
             Console.WriteLine($"   Після виклику методу (+10 усередині): demoCount = {demoCount} (не змінився!)\n");
 
-            Console.WriteLine($"2. Посилальний тип (масив double[]):");
+            Console.WriteLine("2. Посилальний тип (масив double[]):");
             if (count > 0)
             {
                 Console.WriteLine($"   До виклику методу: values[0] = {values[0]:F2} грн");
                 ModifyReferenceType(values, count);
                 Console.WriteLine($"   Після виклику методу (+100 грн усередині): values[0] = {values[0]:F2} грн (змінився в оригіналі!)");
-                values[0] -= 100.0; // Повертаємо початкове значення після демонстрації
+                values[0] -= 100.0;
             }
             else
             {
-                Console.WriteLine("   Спочатку додайте хоча б 1 елемент у масив (пункт 5), щоб побачити зміну елемента.");
+                Console.WriteLine("   Спочатку додайте хоча б 1 елемент у масив, щоб побачити зміну елемента.");
             }
-
-            Pause();
         }
 
         static void ShowAbout()
@@ -217,6 +292,7 @@ namespace PhotoStudio
 
             return basePrice + (hours * hourlyRate) + (extraPhotos * photoRate);
         }
+
         static void RunPriceCalculation()
         {
             Console.WriteLine("=== РОЗРАХУНОК ВАРТОСТІ ФОТОСЕСІЇ ===");
@@ -343,7 +419,6 @@ namespace PhotoStudio
             {
                 Console.Write(prompt);
                 string input = Console.ReadLine();
-
                 if (!int.TryParse(input, out int value))
                 {
                     Console.WriteLine("Помилка: введено не ціле число. Спробуйте ще раз.");
