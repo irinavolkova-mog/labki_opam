@@ -1,4 +1,5 @@
 ﻿using System;
+using System.Globalization;
 using System.Text;
 
 namespace PhotoStudio
@@ -15,13 +16,7 @@ namespace PhotoStudio
             while (isRunning)
             {
                 ShowMenu();
-
-                if (!int.TryParse(Console.ReadLine(), out int choice))
-                {
-                    Console.WriteLine("\nПомилка: введіть коректне число!");
-                    Pause();
-                    continue;
-                }
+                int choice = ReadInt("\nОберіть пункт меню: ", 0, 4);
 
                 Console.Clear();
 
@@ -32,7 +27,6 @@ namespace PhotoStudio
                     case 3: RunTabulation(); break;
                     case 4: ShowTwoWayTable(); break;
                     case 0: isRunning = false; break;
-                    default: ShowUnknownCommand(); break;
                 }
             }
 
@@ -48,13 +42,6 @@ namespace PhotoStudio
             Console.WriteLine("3. Табулювання вартості");
             Console.WriteLine("4. Таблиця завантаженості");
             Console.WriteLine("0. Вихід");
-            Console.Write("\nОберіть пункт меню: ");
-        }
-
-        static void ShowUnknownCommand()
-        {
-            Console.WriteLine("Невідомий пункт меню.");
-            Pause();
         }
 
         static void ShowAbout()
@@ -76,7 +63,6 @@ namespace PhotoStudio
             Pause();
         }
 
-        // Метод тільки рахує та повертає значення (виведення — у місці виклику)
         static double CalculateSessionCost(double hours, int extraPhotos = 0)
         {
             const double basePrice = 800.0;
@@ -89,12 +75,12 @@ namespace PhotoStudio
         static void RunPriceCalculation()
         {
             Console.WriteLine("=== РОЗРАХУНОК ВАРТОСТІ ФОТОСЕСІЇ ===");
-            double hours = 2.5;
-            int extraPhotos = 15;
+            double hours = ReadDouble("Введіть тривалість зйомки у годинах (0.5 - 12): ", 0.5, 12.0);
+            int extraPhotos = ReadInt("Введіть кількість додаткових оброблених фото (0 - 500): ", 0, 500);
 
             double totalCost = CalculateSessionCost(hours, extraPhotos);
 
-            Console.WriteLine($"Тривалість зйомки: {hours:F1} год");
+            Console.WriteLine($"\nТривалість зйомки: {hours:F1} год");
             Console.WriteLine($"Додаткові оброблені фото: {extraPhotos} шт.");
             Console.WriteLine($"Загальна вартість замовлення: {totalCost:F2} грн");
             Pause();
@@ -102,7 +88,13 @@ namespace PhotoStudio
 
         static void RunTabulation()
         {
-            TabulatePrice(1.0, 5.0, 0.5);
+            Console.WriteLine("=== НАЛАШТУВАННЯ ТАБУЛЮВАННЯ ===");
+            double start = ReadDouble("Введіть початкову тривалість (год, 0.5 - 10): ", 0.5, 10.0);
+            double end = ReadDouble($"Введіть кінцеву тривалість (год, {start} - 24): ", start, 24.0);
+            double step = ReadDouble("Введіть крок зміни тривалості (0.1 - 5): ", 0.1, 5.0);
+
+            Console.WriteLine();
+            TabulatePrice(start, end, step);
             Pause();
         }
 
@@ -127,21 +119,8 @@ namespace PhotoStudio
         static void ShowTwoWayTable()
         {
             Console.WriteLine("=== ТАБЛИЦЯ ЗАВАНТАЖЕНОСТІ ФОТОСТУДІЇ ===");
-            Console.Write("Введіть кількість типів зйомки (рядків): ");
-            if (!int.TryParse(Console.ReadLine(), out int rows) || rows <= 0)
-            {
-                Console.WriteLine("\nПомилка: введіть додатне ціле число.");
-                Pause();
-                return;
-            }
-
-            Console.Write("Введіть кількість днів (стовпців): ");
-            if (!int.TryParse(Console.ReadLine(), out int cols) || cols <= 0)
-            {
-                Console.WriteLine("\nПомилка: введіть додатне ціле число.");
-                Pause();
-                return;
-            }
+            int rows = ReadInt("Введіть кількість типів зйомки (рядків, 1 - 20): ", 1, 20);
+            int cols = ReadInt("Введіть кількість днів (стовпців, 1 - 31): ", 1, 31);
 
             string[] types = { "Портретна", "Сімейна", "Весільна", "Предметна", "LoveStory", "Репортаж" };
             string[] days = { "Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Нд" };
@@ -189,6 +168,54 @@ namespace PhotoStudio
             Pause();
         }
 
+        static double ReadDouble(string prompt, double min, double max)
+        {
+            while (true)
+            {
+                Console.Write(prompt);
+                string input = Console.ReadLine();
+
+                // Підтримка введення як через крапку, так і через кому
+                string normalized = input?.Replace(',', '.') ?? "";
+
+                if (!double.TryParse(normalized, NumberStyles.Float, CultureInfo.InvariantCulture, out double value))
+                {
+                    Console.WriteLine("Помилка: введено не число. Спробуйте ще раз.");
+                    continue;
+                }
+
+                if (value < min || value > max)
+                {
+                    Console.WriteLine($"Помилка: значення має бути в межах від {min} до {max}.");
+                    continue;
+                }
+
+                return value;
+            }
+        }
+
+        static int ReadInt(string prompt, int min, int max)
+        {
+            while (true)
+            {
+                Console.Write(prompt);
+                string input = Console.ReadLine();
+
+                if (!int.TryParse(input, out int value))
+                {
+                    Console.WriteLine("Помилка: введено не ціле число. Спробуйте ще раз.");
+                    continue;
+                }
+
+                if (value < min || value > max)
+                {
+                    Console.WriteLine($"Помилка: значення має бути в межах від {min} до {max}.");
+                    continue;
+                }
+
+                return value;
+            }
+        }
         static void PrintDivider(int cols)
         {
             Console.Write(new string('-', 15) + "+");
