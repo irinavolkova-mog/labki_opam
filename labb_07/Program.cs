@@ -1907,6 +1907,7 @@ namespace PhotoStudio
             Console.WriteLine("Тема: Фотостудія");
             Console.WriteLine("Сутності: Користувач, Фотосесія, Тип зйомки (довідник).");
             Console.WriteLine("Підсумкова величина: скільки замовлень у роботі та скільки завершено.");
+            Console.WriteLine("Експорт/імпорт CSV: sessions.csv (роздільник ';', кодування UTF-8).");
             Pause();
         }
 
